@@ -12,7 +12,7 @@
 //! | `bn382` | BN382 and Grumpkin382 | `nova` |
 //!
 //! [`Fp`], [`Fr`], [`G1`], [`G2`], [`GT`] and the pairing have the same API as [mcl_rust](https://github.com/herumi/mcl-rust)
-//! (`src/api.rs` is a copy of the file of mcl_rust), with a few additions such as `Copy` and the operators of the values.
+//! (`src/api.rs` is a copy of the file of mcl_rust).
 //! mzkp_rust links its own mcl, so it can't be used with mcl_rust in the same program.
 //!
 //! The library is initialized at the first use, so [`init`] need not be called.
@@ -29,7 +29,6 @@ pub mod nova;
 
 use std::ffi::CString;
 use std::fmt;
-use std::ops::Neg;
 use std::os::raw::c_void;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -227,71 +226,3 @@ pub(crate) fn get_bytes_exact(
 // the declarations of the C API of mcl, CurveType, Fp, Fp2, Fr, G1, G2, GT and the pairing functions.
 // It is a copy of src/api.rs of mcl_rust and must not be modified here.
 include!("api.rs");
-
-// The additions to the API of mcl_rust
-
-macro_rules! copy_eq_impl {
-    ($($t:ty),*) => {$(
-        impl Copy for $t {}
-        impl Eq for $t {}
-    )*};
-}
-copy_eq_impl![Fp, Fp2, Fr, G1, G2, GT];
-
-// the operators of the values (api.rs has the operators of the references)
-macro_rules! value_op_impl {
-    ($t:ty, $trait:ident, $method:ident, $assign_trait:ident, $assign_method:ident) => {
-        impl $trait for $t {
-            type Output = $t;
-            fn $method(self, rhs: $t) -> $t {
-                $trait::$method(&self, &rhs)
-            }
-        }
-        impl $assign_trait for $t {
-            fn $assign_method(&mut self, rhs: $t) {
-                $assign_trait::$assign_method(self, &rhs)
-            }
-        }
-    };
-}
-macro_rules! value_add_op_impl {
-    ($($t:ty),*) => {$(
-        value_op_impl![$t, Add, add, AddAssign, add_assign];
-        value_op_impl![$t, Sub, sub, SubAssign, sub_assign];
-        impl Neg for $t {
-            type Output = $t;
-            fn neg(self) -> $t {
-                let mut v = <$t>::zero();
-                <$t>::neg(&mut v, &self);
-                v
-            }
-        }
-    )*};
-}
-macro_rules! value_mul_op_impl {
-    ($($t:ty),*) => {$(
-        value_op_impl![$t, Mul, mul, MulAssign, mul_assign];
-        value_op_impl![$t, Div, div, DivAssign, div_assign];
-    )*};
-}
-value_add_op_impl![Fp, Fp2, Fr, G1, G2, GT];
-value_mul_op_impl![Fp, Fp2, Fr, GT];
-
-impl Fr {
-    /// Returns 1.
-    pub fn one() -> Fr {
-        Fr::from_int(1)
-    }
-}
-
-impl From<i32> for Fr {
-    fn from(x: i32) -> Fr {
-        Fr::from_int(x)
-    }
-}
-
-impl fmt::Display for Fr {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.get_str(10))
-    }
-}

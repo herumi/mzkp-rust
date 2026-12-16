@@ -165,6 +165,12 @@ macro_rules! serialize_test {
         let mut y: $t = <$t>::zero();
         assert!(y.deserialize(&buf));
         assert_eq!($x, y);
+        // the length of the buffer must be exactly the serialized size
+        let mut long = buf.clone();
+        long.push(0);
+        assert!(!y.deserialize(&long));
+        assert!(!y.deserialize(&buf[..buf.len() - 1]));
+        assert!(!y.deserialize(&[]));
     };
 }
 
@@ -297,9 +303,8 @@ fn test_api() {
     assert_eq!(e, e3);
 }
 
-// the additions of mzkp_rust: Copy, Eq, the operators of the values, Neg
-#[test]
-fn test_additions() {
+// Copy, Eq, the operators of the values, Neg and the traits of Fr
+fn value_op_test() {
     macro_rules! field_value_test {
         ($t:ty) => {{
             let a = <$t>::from_int(12);
@@ -349,4 +354,31 @@ fn test_additions() {
     GT::sqr(&mut e2, &e);
     assert_eq!(e * e, e2);
     assert_eq!(e2 / e, e);
+
+    assert!(Fr::one().is_one());
+    assert_eq!(Fr::from(37), Fr::from_int(37));
+    assert_eq!(Fr::from_int(37).to_string(), "37");
+}
+
+#[test]
+fn test_value_op() {
+    value_op_test();
+}
+
+// the serialization and the hash-to-curve of Ethereum (the same as set_eth_mode(true) of mcl_rust)
+#[cfg(feature = "bls12-381")]
+#[test]
+fn test_eth_mode() {
+    let x = "17f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb";
+    let y = "08b3f481e3aaa0f1a09e30ed741d8ae4fcf5e095d5d00af600db18cb2c04b3edd03cc744a2888ae40caa232946c5e7e1";
+    let g = G1::from_str(&format!("1 {} {}", x, y), 16).unwrap();
+    let hex: String = g.serialize().iter().map(|b| format!("{:02x}", b)).collect();
+    // the first byte has the flag 0x80 (compressed)
+    assert_eq!(hex, format!("9{}", &x[1..]));
+
+    let x = "a72df17570d0eb81260042edbea415ad49bdb94a1bc1ce9d1bf147d0d48268170764bb513a3b994d662e1faba137106";
+    let y = "122b77eca1ed58795b7cd456576362f4f7bd7a572a29334b4817898a42414d31e9c0267f2dc481a4daf8bcf4a460322";
+    let mut h = G1::zero();
+    assert!(h.set_hash_of(b"asdf"));
+    assert_eq!(h, G1::from_str(&format!("1 {} {}", x, y), 16).unwrap());
 }

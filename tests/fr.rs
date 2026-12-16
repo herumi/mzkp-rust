@@ -31,7 +31,12 @@ fn fr() {
     assert_eq!(Fr::from_str("xyz", 10), None);
     assert_eq!(Fr::from(37), c);
     let buf = c.serialize();
-    assert_eq!(buf[0], 37);
+    // big endian for BLS12-381 (the standard format), little endian for the others
+    if cfg!(feature = "bls12-381") {
+        assert_eq!(buf[buf.len() - 1], 37);
+    } else {
+        assert_eq!(buf[0], 37);
+    }
     let mut d = Fr::zero();
     assert!(d.deserialize(&buf));
     assert_eq!(d, c);
