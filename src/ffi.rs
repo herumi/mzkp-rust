@@ -1,60 +1,8 @@
-//! The declarations of the C API of mzkp (mzkp/mzkp.h, mzkp/groth16.h) and of the part of mcl (mcl/bn.h) which this crate uses.
+//! The declarations of the C API of mzkp (mzkp/mzkp.h, mzkp/groth16.h). Those of mcl (mcl/bn.h) are in api.rs.
 #![allow(non_snake_case, non_camel_case_types, dead_code)]
 
-use crate::{Fr, G1, G2};
+use crate::Fr;
 use std::os::raw::{c_char, c_int, c_void};
-
-extern "C" {
-    pub fn mclBn_getFrByteSize() -> c_int;
-    pub fn mclBn_getFpByteSize() -> c_int;
-
-    pub fn mclBnFr_setInt(y: *mut Fr, x: i64);
-    pub fn mclBnFr_setStr(x: *mut Fr, buf: *const c_char, bufSize: usize, ioMode: c_int) -> c_int;
-    pub fn mclBnFr_getStr(
-        buf: *mut c_char,
-        maxBufSize: usize,
-        x: *const Fr,
-        ioMode: c_int,
-    ) -> usize;
-    pub fn mclBnFr_setLittleEndianMod(x: *mut Fr, buf: *const c_void, bufSize: usize) -> c_int;
-    pub fn mclBnFr_setByCSPRNG(x: *mut Fr) -> c_int;
-    pub fn mclBnFr_serialize(buf: *mut c_void, maxBufSize: usize, x: *const Fr) -> usize;
-    pub fn mclBnFr_deserialize(x: *mut Fr, buf: *const c_void, bufSize: usize) -> usize;
-    pub fn mclBnFr_isEqual(x: *const Fr, y: *const Fr) -> c_int;
-    pub fn mclBnFr_isZero(x: *const Fr) -> c_int;
-    pub fn mclBnFr_isOne(x: *const Fr) -> c_int;
-    pub fn mclBnFr_neg(y: *mut Fr, x: *const Fr);
-    pub fn mclBnFr_inv(y: *mut Fr, x: *const Fr);
-    pub fn mclBnFr_sqr(y: *mut Fr, x: *const Fr);
-    pub fn mclBnFr_add(z: *mut Fr, x: *const Fr, y: *const Fr);
-    pub fn mclBnFr_sub(z: *mut Fr, x: *const Fr, y: *const Fr);
-    pub fn mclBnFr_mul(z: *mut Fr, x: *const Fr, y: *const Fr);
-    pub fn mclBnFr_div(z: *mut Fr, x: *const Fr, y: *const Fr);
-
-    pub fn mclBnG1_isEqual(x: *const G1, y: *const G1) -> c_int;
-    pub fn mclBnG1_isZero(x: *const G1) -> c_int;
-    pub fn mclBnG1_isValid(x: *const G1) -> c_int;
-    pub fn mclBnG1_getStr(
-        buf: *mut c_char,
-        maxBufSize: usize,
-        x: *const G1,
-        ioMode: c_int,
-    ) -> usize;
-    pub fn mclBnG1_serialize(buf: *mut c_void, maxBufSize: usize, x: *const G1) -> usize;
-    pub fn mclBnG1_deserialize(x: *mut G1, buf: *const c_void, bufSize: usize) -> usize;
-
-    pub fn mclBnG2_isEqual(x: *const G2, y: *const G2) -> c_int;
-    pub fn mclBnG2_isZero(x: *const G2) -> c_int;
-    pub fn mclBnG2_isValid(x: *const G2) -> c_int;
-    pub fn mclBnG2_getStr(
-        buf: *mut c_char,
-        maxBufSize: usize,
-        x: *const G2,
-        ioMode: c_int,
-    ) -> usize;
-    pub fn mclBnG2_serialize(buf: *mut c_void, maxBufSize: usize, x: *const G2) -> usize;
-    pub fn mclBnG2_deserialize(x: *mut G2, buf: *const c_void, bufSize: usize) -> usize;
-}
 
 // mzkp/mzkp.h
 #[cfg(any(feature = "bn254", feature = "bn382"))]

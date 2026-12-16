@@ -33,7 +33,7 @@
 //! # }
 //! ```
 
-use crate::{ffi, get_bytes_exact, init, path_to_cstring, Error, Fr};
+use crate::{ffi, get_bytes_exact, init_lib, path_to_cstring, Error, Fr};
 use std::os::raw::{c_int, c_void};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
@@ -123,7 +123,7 @@ fn split(m: &[(u32, u32, Fr)]) -> Result<Coo, Error> {
 impl Circuit {
     /// Registers the step circuit `c`. Returns an error if the R1CS is invalid (an index out of range, a wrong length of `z_in` / `z_out`).
     pub fn new<C: StepCircuit + 'static>(c: C) -> Result<Circuit, Error> {
-        init()?;
+        init_lib()?;
         let arity = c.arity();
         let r1cs = c.r1cs();
         if r1cs.z_in.len() != arity || r1cs.z_out.len() != arity {
@@ -289,7 +289,7 @@ impl PublicParams {
     }
     /// Reads the data of [`serialize`](Self::serialize). The digest is computed again and compared.
     pub fn deserialize(buf: &[u8]) -> Result<PublicParams, Error> {
-        init()?;
+        init_lib()?;
         Self::from_raw(
             unsafe { ffi::mzkpPublicParamsDeserialize(buf.as_ptr() as *const c_void, buf.len()) },
             Error::Load("the public parameters"),
@@ -382,7 +382,7 @@ impl RecursiveSNARK {
     }
     /// Reads the data of [`serialize`](Self::serialize). The proof is not verified: call [`verify`](Self::verify).
     pub fn deserialize(buf: &[u8]) -> Result<RecursiveSNARK, Error> {
-        init()?;
+        init_lib()?;
         let h =
             unsafe { ffi::mzkpRecursiveSNARKDeserialize(buf.as_ptr() as *const c_void, buf.len()) };
         NonNull::new(h)
@@ -447,7 +447,7 @@ impl CompressedSNARK {
     }
     /// Reads the data of [`serialize`](Self::serialize). The proof is not verified: call [`verify`](Self::verify).
     pub fn deserialize(buf: &[u8]) -> Result<CompressedSNARK, Error> {
-        init()?;
+        init_lib()?;
         let h = unsafe {
             ffi::mzkpCompressedSNARKDeserialize(buf.as_ptr() as *const c_void, buf.len())
         };

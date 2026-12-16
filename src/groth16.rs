@@ -18,7 +18,7 @@
 //! The names follow those of ark-groth16 (`ProvingKey`, `VerifyingKey`, `Proof { a, b, c }`, `verify(vk, public_inputs, proof)`),
 //! but the circuit is given by the files of Circom, not by a Rust code.
 
-use crate::{ffi, get_bytes_exact, get_bytes_grow, init, path_to_cstring, Error, Fr, G1, G2};
+use crate::{ffi, get_bytes_exact, get_bytes_grow, init_lib, path_to_cstring, Error, Fr, G1, G2};
 use std::os::raw::{c_char, c_void};
 use std::path::Path;
 use std::ptr::{self, NonNull};
@@ -38,7 +38,7 @@ impl Drop for ProvingKey {
 impl ProvingKey {
     /// Reads a `.zkey` file of snarkjs.
     pub fn from_zkey_file<P: AsRef<Path>>(path: P) -> Result<ProvingKey, Error> {
-        init()?;
+        init_lib()?;
         let path = path_to_cstring(path.as_ref())?;
         let h = unsafe { ffi::mzkpGroth16LoadPkFromZkey(path.as_ptr()) };
         NonNull::new(h)
@@ -47,7 +47,7 @@ impl ProvingKey {
     }
     /// Reads the data of a `.zkey` file.
     pub fn from_zkey(buf: &[u8]) -> Result<ProvingKey, Error> {
-        init()?;
+        init_lib()?;
         let h =
             unsafe { ffi::mzkpGroth16LoadPkFromZkeyBuf(buf.as_ptr() as *const c_void, buf.len()) };
         NonNull::new(h)
@@ -83,7 +83,7 @@ impl Drop for VerifyingKey {
 impl VerifyingKey {
     /// Reads the verifying key of a `.zkey` file of snarkjs.
     pub fn from_zkey_file<P: AsRef<Path>>(path: P) -> Result<VerifyingKey, Error> {
-        init()?;
+        init_lib()?;
         let path = path_to_cstring(path.as_ref())?;
         let h = unsafe { ffi::mzkpGroth16LoadVkFromZkey(path.as_ptr()) };
         NonNull::new(h)
@@ -92,7 +92,7 @@ impl VerifyingKey {
     }
     /// Reads the verifying key of the data of a `.zkey` file.
     pub fn from_zkey(buf: &[u8]) -> Result<VerifyingKey, Error> {
-        init()?;
+        init_lib()?;
         let h =
             unsafe { ffi::mzkpGroth16LoadVkFromZkeyBuf(buf.as_ptr() as *const c_void, buf.len()) };
         NonNull::new(h)
@@ -101,7 +101,7 @@ impl VerifyingKey {
     }
     /// Reads `verification_key.json` of snarkjs.
     pub fn from_json(s: &str) -> Result<VerifyingKey, Error> {
-        init()?;
+        init_lib()?;
         let h = unsafe { ffi::mzkpGroth16CreateVkFromJson(s.as_ptr() as *const c_char, s.len()) };
         NonNull::new(h)
             .map(|h| VerifyingKey { h })
@@ -130,7 +130,7 @@ impl VerifyingKey {
     }
     /// Reads the data of [`serialize`](Self::serialize).
     pub fn deserialize(buf: &[u8]) -> Result<VerifyingKey, Error> {
-        init()?;
+        init_lib()?;
         let h = unsafe { ffi::mzkpGroth16DeserializeVk(buf.as_ptr() as *const c_void, buf.len()) };
         NonNull::new(h)
             .map(|h| VerifyingKey { h })
@@ -155,7 +155,7 @@ fn keys_from_raw(
 
 /// Makes the keys from a `.r1cs` file of Circom with a random trapdoor, which is thrown away (no MPC ceremony).
 pub fn setup_from_r1cs_file<P: AsRef<Path>>(path: P) -> Result<(ProvingKey, VerifyingKey), Error> {
-    init()?;
+    init_lib()?;
     let path = path_to_cstring(path.as_ref())?;
     let mut pk = ptr::null_mut();
     let mut vk = ptr::null_mut();
@@ -167,7 +167,7 @@ pub fn setup_from_r1cs_file<P: AsRef<Path>>(path: P) -> Result<(ProvingKey, Veri
 
 /// Makes the keys from the data of a `.r1cs` file. See [`setup_from_r1cs_file`].
 pub fn setup_from_r1cs(buf: &[u8]) -> Result<(ProvingKey, VerifyingKey), Error> {
-    init()?;
+    init_lib()?;
     let mut pk = ptr::null_mut();
     let mut vk = ptr::null_mut();
     if unsafe {
@@ -191,7 +191,7 @@ pub fn save_zkey<P: AsRef<Path>>(path: P, pk: &ProvingKey, vk: &VerifyingKey) ->
 
 /// Reads the wires of the data of a `.wtns` file (`z[0]` = 1, then the public signals, ...).
 pub fn load_wtns(buf: &[u8]) -> Result<Vec<Fr>, Error> {
-    init()?;
+    init_lib()?;
     // an element of a .wtns file has at least 8 bytes
     let max_n = buf.len() / 8 + 1;
     let mut z = vec![Fr::zero(); max_n];
@@ -237,7 +237,7 @@ impl Proof {
     }
     /// Reads the data of [`serialize`](Self::serialize).
     pub fn deserialize(buf: &[u8]) -> Result<Proof, Error> {
-        init()?;
+        init_lib()?;
         let mut proof = Proof::default();
         let n = unsafe {
             ffi::mzkpGroth16DeserializeProof(&mut proof, buf.as_ptr() as *const c_void, buf.len())
@@ -259,7 +259,7 @@ impl Proof {
     }
     /// Reads `proof.json` of snarkjs.
     pub fn from_json(s: &str) -> Result<Proof, Error> {
-        init()?;
+        init_lib()?;
         let mut proof = Proof::default();
         if unsafe { ffi::mzkpGroth16SetProofJson(&mut proof, s.as_ptr() as *const c_char, s.len()) }
             == 1
@@ -283,7 +283,7 @@ pub fn public_to_json(x: &[Fr]) -> String {
 
 /// Reads `public.json` of snarkjs which has `n` values (`n` = [`VerifyingKey::num_public_signals`]).
 pub fn public_from_json(s: &str, n: usize) -> Result<Vec<Fr>, Error> {
-    init()?;
+    init_lib()?;
     let mut x = vec![Fr::zero(); n];
     if unsafe {
         ffi::mzkpGroth16SetPublicJson(x.as_mut_ptr(), n, s.as_ptr() as *const c_char, s.len())

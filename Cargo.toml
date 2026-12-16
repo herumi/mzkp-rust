@@ -25,6 +25,8 @@ bn382 = []
 
 [dependencies]
 link-cplusplus = "1"
+# CSPRNG bytes for set_by_csprng
+getrandom = "0.2"
 
 [build-dependencies]
 cmake = "0.1"

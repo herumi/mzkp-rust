@@ -19,7 +19,25 @@ The curve is fixed at compile time. Choose exactly one feature.
 mzkp_rust = { version = "0.1", default-features = false, features = ["bls12-381"] }
 ```
 
-Two configurations can't be linked into one program. This crate has its own `Fr`, `G1` and `G2` and contains mcl, so it can't be used with the crate `mcl_rust` in one program.
+Two configurations can't be linked into one program. This crate contains mcl, so it can't be used with the crate `mcl_rust` in one program.
+
+## The API of mcl
+
+`Fp`, `Fp2`, `Fr`, `G1`, `G2`, `GT`, `pairing` and the other functions have the same API as [mcl_rust](https://github.com/herumi/mcl-rust), so the code for mcl_rust works by replacing `use mcl_rust::*` with `use mzkp_rust::*`.
+
+```rust
+use mzkp_rust::*;
+
+let mut p = G1::zero();
+let mut q = G2::zero();
+p.set_hash_of(b"abc");
+q.set_hash_of(b"abc");
+let mut e = GT::zero();
+pairing(&mut e, &p, &q);
+```
+
+- The library is initialized at the first use, so `init` need not be called. `init(curve)` is kept for the compatibility and returns `true` only for the curve of the feature: `CurveType::SNARK` for `bn254` (BN254 of this crate is `MCL_BN_SNARK1` of mcl, not `MCL_BN254`), `CurveType::BLS12_381` for `bls12-381` and `CurveType::BN382` for `bn382`.
+- The additions to mcl_rust: the types are `Copy` and `Eq`, the operators take the values too (`a + b`, `a += b`, `-a`), `Fr::one()`, `From<i32>` and `Display` of `Fr`.
 
 ## Build
 
