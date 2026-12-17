@@ -2,15 +2,17 @@ use std::env;
 use std::path::PathBuf;
 
 fn has_feature(name: &str) -> bool {
+    // Cargo sets CARGO_FEATURE_<name> where <name> is in upper case and '-' is replaced by '_'
+    let name = name.to_uppercase().replace('-', "_");
     env::var_os(format!("CARGO_FEATURE_{}", name)).is_some()
 }
 
 fn main() {
     // (feature, MCL_FP_BIT, MCL_FR_BIT, MCL_USE_GRUMPKIN, the IVC, Groth16)
     let tbl = [
-        ("BN254", "256", "256", "1", true, true),
-        ("BLS12_381", "384", "256", "0", false, true),
-        ("BN382", "384", "384", "2", true, false),
+        ("bn254", "256", "256", "1", true, true),
+        ("bls12-381", "384", "256", "0", false, true),
+        ("bn382", "384", "384", "2", true, false),
     ];
     let selected: Vec<_> = tbl.iter().filter(|t| has_feature(t.0)).collect();
     if selected.len() != 1 {

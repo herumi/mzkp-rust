@@ -11,9 +11,9 @@ The curve is fixed at compile time. Choose exactly one feature.
 
 | feature | curve | modules |
 |---|---|---|
-| `bn254` (default) | BN254 and Grumpkin | `groth16`, `nova` |
+| `bn254` (default) | bn254 and Grumpkin | `groth16`, `nova` |
 | `bls12-381` | BLS12-381 | `groth16` |
-| `bn382` | BN382 and Grumpkin382 | `nova` |
+| `bn382` | bn382 and Grumpkin382 | `nova` |
 
 ```toml
 mzkp_rust = { version = "0.1", default-features = false, features = ["bls12-381"] }
@@ -36,7 +36,7 @@ let mut e = GT::zero();
 pairing(&mut e, &p, &q);
 ```
 
-- The library is initialized at the first use, so `init` need not be called. `init(curve)` is kept for the compatibility and returns `true` only for the curve of the feature: `CurveType::SNARK` for `bn254` (BN254 of this crate is `MCL_BN_SNARK1` of mcl, not `MCL_BN254`), `CurveType::BLS12_381` for `bls12-381` and `CurveType::BN382` for `bn382`.
+- The library is initialized at the first use, so `init` need not be called. `init(curve)` is kept for the compatibility and returns `true` only for the curve of the feature: `CurveType::SNARK` for `bn254` (bn254 of this crate is `MCL_BN_SNARK1` of mcl, not `MCL_BN254`), `CurveType::BLS12_381` for `bls12-381` and `CurveType::BN382` for `bn382`.
 - `bls12-381` uses the Ethereum compatible mode, which is not the default of mcl_rust: `serialize` is the standard format of BLS12-381 (Zcash / Ethereum, `Fr` is big-endian) and `set_hash_of` of `G1` and `G2` is hash-to-curve of RFC 9380. Call `set_eth_mode(true)` of mcl_rust to get the same results. The other curves use the format of mcl, which is not compatible with other libraries.
 
 ## Build

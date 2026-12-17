@@ -16,11 +16,11 @@ links = "mzkp"
 # The curve is fixed at compile time. Choose exactly one of them
 # (with `default-features = false` for the others).
 default = ["bn254"]
-# BN254 and Grumpkin: Groth16 and the IVC
+# bn254 and Grumpkin: Groth16 and the IVC
 bn254 = []
 # BLS12-381: Groth16
 bls12-381 = []
-# BN382 and Grumpkin382: the IVC
+# bn382 and Grumpkin382: the IVC
 bn382 = []
 
 [dependencies]

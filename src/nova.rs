@@ -1,4 +1,4 @@
-//! The IVC of Nova on the cycle of the curves (BN254 and Grumpkin, or BN382 and Grumpkin382).
+//! The IVC of Nova on the cycle of the curves (bn254 and Grumpkin, or bn382 and Grumpkin382).
 //!
 //! The types and the methods follow those of [nova-snark](https://github.com/microsoft/Nova)
 //! (`PublicParams::setup`, `RecursiveSNARK::new` / `prove_step` / `verify`, `CompressedSNARK::prove` / `verify`), with these differences:

@@ -7,9 +7,9 @@
 //!
 //! | feature | curve | modules |
 //! |---|---|---|
-//! | `bn254` (default) | BN254 and Grumpkin | `groth16`, `nova` |
+//! | `bn254` (default) | bn254 and Grumpkin | `groth16`, `nova` |
 //! | `bls12-381` | BLS12-381 | `groth16` |
-//! | `bn382` | BN382 and Grumpkin382 | `nova` |
+//! | `bn382` | bn382 and Grumpkin382 | `nova` |
 //!
 //! [`Fp`], [`Fr`], [`G1`], [`G2`], [`GT`] and the pairing have the same API as [mcl_rust](https://github.com/herumi/mcl-rust)
 //! (`src/api.rs` is a copy of the file of mcl_rust).
@@ -46,7 +46,7 @@ const MCLBN_FR_UNIT_SIZE: usize = 4;
 // MCLBN_COMPILED_TIME_VAR of mcl/bn.h
 const COMPILED_TIME_VAR: i32 = (MCLBN_FR_UNIT_SIZE * 10 + MCLBN_FP_UNIT_SIZE) as i32;
 
-// the curve of the feature in the names of mcl/bn.h (BN254 of mzkp is MCL_BN_SNARK1, not MCL_BN254)
+// the curve of the feature in the names of mcl/bn.h (bn254 of mzkp is MCL_BN_SNARK1, not MCL_BN254)
 #[cfg(feature = "bn254")]
 const CURVE_TYPE: CurveType = CurveType::SNARK;
 #[cfg(feature = "bls12-381")]
