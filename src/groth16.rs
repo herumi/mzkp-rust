@@ -239,10 +239,10 @@ impl Proof {
     pub fn deserialize(buf: &[u8]) -> Result<Proof, Error> {
         init_lib()?;
         let mut proof = Proof::default();
-        let n = unsafe {
+        let ret = unsafe {
             ffi::mzkpGroth16DeserializeProof(&mut proof, buf.as_ptr() as *const c_void, buf.len())
         };
-        if n > 0 && n == buf.len() {
+        if ret == 1 {
             Ok(proof)
         } else {
             Err(Error::Load("the proof"))

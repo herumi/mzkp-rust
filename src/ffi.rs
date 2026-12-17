@@ -246,7 +246,7 @@ mod g16 {
             proof: *mut Proof,
             buf: *const c_void,
             bufSize: usize,
-        ) -> usize;
+        ) -> c_int;
 
         pub fn mzkpGroth16GetProofJson(
             buf: *mut c_char,

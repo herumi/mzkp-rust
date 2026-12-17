@@ -128,6 +128,7 @@ fn ivc() {
         let pp2 = PublicParams::deserialize(&buf).unwrap();
         assert_eq!(pp2.digest(), digest);
         assert!(PublicParams::deserialize(&buf[..buf.len() - 1]).is_err());
+        assert!(PublicParams::deserialize(&[&buf[..], &[0]].concat()).is_err()); // an extra byte
         let sbuf = rs.serialize().unwrap();
         let mut rs2 = RecursiveSNARK::deserialize(&sbuf).unwrap();
         assert_eq!(rs2.arity(), 1);
@@ -140,6 +141,7 @@ fn ivc() {
             [cubic(expect)]
         );
         assert!(RecursiveSNARK::deserialize(&sbuf[..sbuf.len() - 1]).is_err());
+        assert!(RecursiveSNARK::deserialize(&[&sbuf[..], &[0]].concat()).is_err()); // an extra byte
     }
     // compressed SNARK
     {
@@ -159,6 +161,7 @@ fn ivc() {
         let snark2 = CompressedSNARK::deserialize(&buf).unwrap();
         assert_eq!(snark2.verify(&pp, num_steps, &z0).unwrap(), zn);
         assert!(CompressedSNARK::deserialize(&buf[..buf.len() - 1]).is_err());
+        assert!(CompressedSNARK::deserialize(&[&buf[..], &[0]].concat()).is_err()); // an extra byte
         // an IVC proof without a step
         let rs0 = RecursiveSNARK::new(&pp, &c, &z0).unwrap();
         assert!(CompressedSNARK::prove(&pp, &rs0).is_err());

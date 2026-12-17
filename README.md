@@ -116,7 +116,7 @@ for _ in 0..10 {
     rs.prove_step(&pp, &c)?;
 }
 let zn = rs.verify(&pp, 10, &z0)?;
-let snark = CompressedSNARK::prove(&pp, &rs)?; // about 10 KB
+let snark = CompressedSNARK::prove(&pp, &rs)?;
 assert_eq!(snark.verify(&pp, 10, &z0)?, zn);
 ```
 

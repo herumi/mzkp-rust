@@ -42,6 +42,7 @@ fn keys() {
     let vk3 = VerifyingKey::deserialize(&buf).unwrap();
     assert_eq!(vk3.to_json(), VK_JSON.trim_end());
     assert!(VerifyingKey::deserialize(&buf[..buf.len() - 1]).is_err());
+    assert!(VerifyingKey::deserialize(&[&buf[..], &[0]].concat()).is_err()); // an extra byte
 
     assert!(ProvingKey::from_zkey_file("no-such-file.zkey").is_err());
     assert!(VerifyingKey::from_zkey_file("no-such-file.zkey").is_err());
@@ -83,6 +84,7 @@ fn snarkjs() {
     let proof2 = Proof::deserialize(&buf).unwrap();
     assert_eq!(proof, proof2);
     assert!(Proof::deserialize(&buf[..buf.len() - 1]).is_err());
+    assert!(Proof::deserialize(&[&buf[..], &[0]].concat()).is_err()); // an extra byte
 }
 
 #[test]
