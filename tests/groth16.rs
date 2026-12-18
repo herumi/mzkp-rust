@@ -168,3 +168,77 @@ fn setup() {
     // a .wtns file is not a .r1cs file
     assert_eq!(groth16::setup_from_r1cs(WTNS).err(), Some(Error::Setup));
 }
+
+// the data of arkworks (ark-groth16 0.5) made by misc/ark_groth16 of mzkp for the same circuit
+#[test]
+fn ark() {
+    let public_data: &[u8] = include_bytes!(data!("ark_public.bin"));
+    let x = groth16::public_from_ark(public_data).unwrap();
+    assert_eq!(x, [Fr::from_int(35), Fr::from_int(5)]);
+    assert_eq!(groth16::public_to_ark(&x), public_data);
+    assert!(groth16::public_from_ark(&public_data[..public_data.len() - 1]).is_err());
+    assert!(groth16::public_from_ark(&public_data[..7]).is_err());
+    assert!(groth16::public_from_ark(&[public_data, &[0u8; 32]].concat()).is_err());
+    assert_eq!(groth16::public_to_ark(&[]), [0u8; 8]);
+    assert!(groth16::public_from_ark(&[0u8; 8]).unwrap().is_empty());
+
+    let tbl: [(bool, &[u8], &[u8]); 2] = [
+        (
+            true,
+            include_bytes!(data!("ark_vk.bin")),
+            include_bytes!(data!("ark_proof.bin")),
+        ),
+        (
+            false,
+            include_bytes!(data!("ark_vk_u.bin")),
+            include_bytes!(data!("ark_proof_u.bin")),
+        ),
+    ];
+    for (compressed, vk_data, proof_data) in tbl {
+        // the proof of arkworks is valid
+        let vk = VerifyingKey::from_ark(vk_data, compressed).unwrap();
+        assert_eq!(vk.num_public_signals(), NUM_PUBLIC);
+        let proof = Proof::from_ark(proof_data, compressed).unwrap();
+        groth16::verify(&vk, &x, &proof).unwrap();
+        assert_eq!(
+            groth16::verify(&vk, &[x[0], Fr::from_int(6)], &proof),
+            Err(Error::Verify)
+        );
+        // the same bytes as arkworks
+        assert_eq!(vk.to_ark(compressed).unwrap(), vk_data);
+        assert_eq!(proof.to_ark(compressed), proof_data);
+        // errors
+        assert!(VerifyingKey::from_ark(vk_data, !compressed).is_err());
+        assert!(VerifyingKey::from_ark(&vk_data[..vk_data.len() - 1], compressed).is_err());
+        assert!(VerifyingKey::from_ark(&[vk_data, &[0]].concat(), compressed).is_err());
+        assert!(Proof::from_ark(proof_data, !compressed).is_err());
+        assert!(Proof::from_ark(&proof_data[..proof_data.len() - 1], compressed).is_err());
+        assert!(Proof::from_ark(&[proof_data, &[0]].concat(), compressed).is_err());
+        assert!(Proof::from_ark(&vec![0u8; proof_data.len()], compressed).is_err());
+    }
+    // the key of snarkjs and a proof of mzkp
+    let pk = ProvingKey::from_zkey(ZKEY).unwrap();
+    let vk = VerifyingKey::from_zkey(ZKEY).unwrap();
+    let z = groth16::load_wtns(WTNS).unwrap();
+    let proof = groth16::prove(&pk, &z).unwrap();
+    for compressed in [true, false] {
+        let vk2 = VerifyingKey::from_ark(&vk.to_ark(compressed).unwrap(), compressed).unwrap();
+        assert_eq!(vk2.to_json(), vk.to_json());
+        let proof2 = Proof::from_ark(&proof.to_ark(compressed), compressed).unwrap();
+        assert_eq!(proof2, proof);
+        groth16::verify(&vk2, &z[1..=NUM_PUBLIC], &proof2).unwrap();
+    }
+}
+
+// the same text as snarkjs zkey export soliditycalldata
+#[cfg(feature = "bn254")]
+#[test]
+fn solidity_calldata() {
+    let expected = include_str!("data/bn254/calldata.txt").trim_end();
+    let proof = Proof::from_json(PROOF_JSON).unwrap();
+    let x = groth16::public_from_json(PUBLIC_JSON, NUM_PUBLIC).unwrap();
+    assert_eq!(proof.to_solidity_calldata(&x), expected);
+    let s = proof.to_solidity_calldata(&[]);
+    assert!(s.ends_with(",[]"));
+    assert!(expected.starts_with(&s[..s.len() - 1]));
+}

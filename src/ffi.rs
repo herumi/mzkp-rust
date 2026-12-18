@@ -267,5 +267,50 @@ mod g16 {
             str: *const c_char,
             size: usize,
         ) -> c_int;
+
+        pub fn mzkpGroth16GetSolidityCalldata(
+            buf: *mut c_char,
+            maxBufSize: usize,
+            proof: *const Proof,
+            X: *const Fr,
+            n: usize,
+        ) -> usize;
+
+        // the form of arkworks
+        pub fn mzkpGroth16SerializeProofArk(
+            buf: *mut c_void,
+            maxBufSize: usize,
+            proof: *const Proof,
+            compressed: c_int,
+        ) -> usize;
+        pub fn mzkpGroth16DeserializeProofArk(
+            proof: *mut Proof,
+            buf: *const c_void,
+            bufSize: usize,
+            compressed: c_int,
+        ) -> c_int;
+        pub fn mzkpGroth16SerializeVkArk(
+            buf: *mut c_void,
+            maxBufSize: usize,
+            vk: *const mzkpGroth16Vk,
+            compressed: c_int,
+        ) -> usize;
+        pub fn mzkpGroth16DeserializeVkArk(
+            buf: *const c_void,
+            bufSize: usize,
+            compressed: c_int,
+        ) -> *mut mzkpGroth16Vk;
+        pub fn mzkpGroth16SerializePublicArk(
+            buf: *mut c_void,
+            maxBufSize: usize,
+            X: *const Fr,
+            n: usize,
+        ) -> usize;
+        pub fn mzkpGroth16DeserializePublicArk(
+            X: *mut Fr,
+            n: usize,
+            buf: *const c_void,
+            bufSize: usize,
+        ) -> c_int;
     }
 }

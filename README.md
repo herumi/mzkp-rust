@@ -71,6 +71,8 @@ std::fs::write("public.json", groth16::public_to_json(public))?;
 
 - The files are those of snarkjs: `proof.json` and `public.json` made here are accepted by `snarkjs groth16 verify`, and those of snarkjs are read by `Proof::from_json` and `public_from_json`.
 - `setup_from_r1cs_file` makes the keys from a `.r1cs` file with a random trapdoor (no MPC ceremony) and `save_zkey` writes them.
+- The proofs, the verifying keys and the public signals are exchanged with [arkworks](https://github.com/arkworks-rs/groth16) (ark-groth16 with ark-serialize 0.5) as bytes: `Proof::to_ark` / `from_ark`, `VerifyingKey::to_ark` / `from_ark` and `public_to_ark` / `public_from_ark`. The argument `compressed` is `true` for `serialize_compressed` and `false` for `serialize_uncompressed`. A proof made here is verified by arkworks and a proof of arkworks is verified here.
+- `Proof::to_solidity_calldata` (bn254 only) returns the arguments of `verifyProof` of the Solidity verifier of snarkjs, the same text as `snarkjs zkey export soliditycalldata`.
 - The names follow ark-groth16 (`ProvingKey`, `VerifyingKey`, `Proof { a, b, c }`, `verify(vk, public_inputs, proof)`), but the circuit is given by the files of Circom, not by a Rust code, and the types are not those of arkworks.
 
 ## Nova
@@ -135,6 +137,18 @@ The methods follow [nova-snark](https://github.com/microsoft/Nova) with these di
 cargo run --release --example cubic
 cargo run --release --example groth16 -- circuit.zkey witness.wtns
 ```
+
+`groth16_conv` converts the files of a verifying key, a proof and the public signals between snarkjs (`.json`) and arkworks (the other extensions), and verifies a proof of either form.
+
+```
+cargo run --release --example groth16_conv -- vk verification_key.json vk.bin
+cargo run --release --example groth16_conv -- proof proof.json proof.bin
+cargo run --release --example groth16_conv -- public public.json public.bin
+cargo run --release --example groth16_conv -- verify vk.bin public.bin proof.bin
+cargo run --release --example groth16_conv -- calldata public.json proof.json
+```
+
+`-u` is for `serialize_uncompressed` of arkworks. `vk` also reads a `.zkey` file. `calldata` prints the arguments of the Solidity verifier of snarkjs (bn254 only).
 
 ## License
 

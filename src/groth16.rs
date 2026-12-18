@@ -15,11 +15,14 @@
 //! # }
 //! ```
 //!
+//! The proofs and the verifying keys are also exchanged with arkworks (ark-groth16) by `to_ark` / `from_ark`
+//! and [`public_to_ark`] / [`public_from_ark`], and `Proof::to_solidity_calldata` (bn254) is for the Solidity verifier of snarkjs.
+//!
 //! The names follow those of ark-groth16 (`ProvingKey`, `VerifyingKey`, `Proof { a, b, c }`, `verify(vk, public_inputs, proof)`),
 //! but the circuit is given by the files of Circom, not by a Rust code.
 
 use crate::{ffi, get_bytes_exact, get_bytes_grow, init_lib, path_to_cstring, Error, Fr, G1, G2};
-use std::os::raw::{c_char, c_void};
+use std::os::raw::{c_char, c_int, c_void};
 use std::path::Path;
 use std::ptr::{self, NonNull};
 
@@ -135,6 +138,30 @@ impl VerifyingKey {
         NonNull::new(h)
             .map(|h| VerifyingKey { h })
             .ok_or(Error::Load("the verifying key"))
+    }
+    /// Returns the data of `ark_groth16::VerifyingKey` of arkworks (ark-serialize 0.5):
+    /// `serialize_compressed` if `compressed` else `serialize_uncompressed`.
+    pub fn to_ark(&self, compressed: bool) -> Result<Vec<u8>, Error> {
+        let h = self.h.as_ptr();
+        let c = compressed as c_int;
+        let n = unsafe { ffi::mzkpGroth16SerializeVkArk(ptr::null_mut(), 0, h, c) };
+        get_bytes_exact(n, |buf, max| unsafe {
+            ffi::mzkpGroth16SerializeVkArk(buf, max, h, c)
+        })
+    }
+    /// Reads the data of `ark_groth16::VerifyingKey` of arkworks. See [`to_ark`](Self::to_ark).
+    pub fn from_ark(buf: &[u8], compressed: bool) -> Result<VerifyingKey, Error> {
+        init_lib()?;
+        let h = unsafe {
+            ffi::mzkpGroth16DeserializeVkArk(
+                buf.as_ptr() as *const c_void,
+                buf.len(),
+                compressed as c_int,
+            )
+        };
+        NonNull::new(h)
+            .map(|h| VerifyingKey { h })
+            .ok_or(Error::Load("the verifying key of arkworks"))
     }
 }
 
@@ -269,6 +296,46 @@ impl Proof {
             Err(Error::Load("the JSON of the proof"))
         }
     }
+    /// Returns the data of `ark_groth16::Proof` of arkworks (ark-serialize 0.5):
+    /// `serialize_compressed` if `compressed` else `serialize_uncompressed`.
+    pub fn to_ark(&self, compressed: bool) -> Vec<u8> {
+        crate::init_or_panic();
+        let c = compressed as c_int;
+        let n = unsafe { ffi::mzkpGroth16SerializeProofArk(ptr::null_mut(), 0, self, c) };
+        get_bytes_exact(n, |buf, max| unsafe {
+            ffi::mzkpGroth16SerializeProofArk(buf, max, self, c)
+        })
+        .expect("mzkpGroth16SerializeProofArk")
+    }
+    /// Reads the data of `ark_groth16::Proof` of arkworks. See [`to_ark`](Self::to_ark).
+    pub fn from_ark(buf: &[u8], compressed: bool) -> Result<Proof, Error> {
+        init_lib()?;
+        let mut proof = Proof::default();
+        let ret = unsafe {
+            ffi::mzkpGroth16DeserializeProofArk(
+                &mut proof,
+                buf.as_ptr() as *const c_void,
+                buf.len(),
+                compressed as c_int,
+            )
+        };
+        if ret == 1 {
+            Ok(proof)
+        } else {
+            Err(Error::Load("the proof of arkworks"))
+        }
+    }
+    /// Returns the arguments of `verifyProof` of the Solidity verifier of snarkjs for the public signals `x`:
+    /// the same text as `snarkjs zkey export soliditycalldata`. The proof must be valid.
+    #[cfg(feature = "bn254")]
+    pub fn to_solidity_calldata(&self, x: &[Fr]) -> String {
+        crate::init_or_panic();
+        let buf = get_bytes_grow(|buf, max| unsafe {
+            ffi::mzkpGroth16GetSolidityCalldata(buf as *mut c_char, max, self, x.as_ptr(), x.len())
+        })
+        .expect("mzkpGroth16GetSolidityCalldata");
+        String::from_utf8(buf).expect("the calldata is not UTF-8")
+    }
 }
 
 /// Returns the text of `public.json` of snarkjs for the public signals `x`.
@@ -292,6 +359,42 @@ pub fn public_from_json(s: &str, n: usize) -> Result<Vec<Fr>, Error> {
         Ok(x)
     } else {
         Err(Error::Load("the JSON of the public signals"))
+    }
+}
+
+/// Returns the data of `Vec<Fr>` of arkworks (ark-serialize 0.5) for the public signals `x`.
+/// The data is the same for `serialize_compressed` and `serialize_uncompressed`.
+pub fn public_to_ark(x: &[Fr]) -> Vec<u8> {
+    crate::init_or_panic();
+    let n = unsafe { ffi::mzkpGroth16SerializePublicArk(ptr::null_mut(), 0, x.as_ptr(), x.len()) };
+    get_bytes_exact(n, |buf, max| unsafe {
+        ffi::mzkpGroth16SerializePublicArk(buf, max, x.as_ptr(), x.len())
+    })
+    .expect("mzkpGroth16SerializePublicArk")
+}
+
+/// Reads the data of `Vec<Fr>` of arkworks. See [`public_to_ark`].
+pub fn public_from_ark(buf: &[u8]) -> Result<Vec<Fr>, Error> {
+    init_lib()?;
+    const ERR: Error = Error::Load("the public signals of arkworks");
+    // the number of 8 bytes and the values of 32 bytes
+    if buf.len() < 8 || (buf.len() - 8) % 32 != 0 {
+        return Err(ERR);
+    }
+    let n = (buf.len() - 8) / 32;
+    let mut x = vec![Fr::zero(); n];
+    if unsafe {
+        ffi::mzkpGroth16DeserializePublicArk(
+            x.as_mut_ptr(),
+            n,
+            buf.as_ptr() as *const c_void,
+            buf.len(),
+        )
+    } == 1
+    {
+        Ok(x)
+    } else {
+        Err(ERR)
     }
 }
 
