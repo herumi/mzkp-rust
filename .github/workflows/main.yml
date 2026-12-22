@@ -1,0 +1,19 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    name: test (${{ matrix.features }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # exactly one curve is chosen at compile time
+        features: [bn254, bls12-381, bn382]
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        # mzkp and its src/mcl
+        submodules: recursive
+    - run: cargo test --no-default-features --features ${{ matrix.features }}
