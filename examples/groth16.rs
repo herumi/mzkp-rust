@@ -3,8 +3,8 @@
 //! It writes proof.json and public.json, which `snarkjs groth16 verify verification_key.json public.json proof.json` accepts.
 
 #[cfg(any(feature = "bn254", feature = "bls12-381"))]
-fn run(zkey: &str, wtns: &str) -> Result<(), mzkp_rust::Error> {
-    use mzkp_rust::groth16::{self, ProvingKey, VerifyingKey};
+fn run(zkey: &str, wtns: &str) -> Result<(), mzkp::Error> {
+    use mzkp::groth16::{self, ProvingKey, VerifyingKey};
     use std::time::Instant;
 
     let pk = ProvingKey::from_zkey_file(zkey)?;

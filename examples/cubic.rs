@@ -3,8 +3,8 @@
 
 #[cfg(any(feature = "bn254", feature = "bn382"))]
 mod ivc {
-    use mzkp_rust::nova::*;
-    use mzkp_rust::{Error, Fr};
+    use mzkp::nova::*;
+    use mzkp::{Error, Fr};
     use std::time::Instant;
 
     // variables: 1 = x (in), 2 = x2, 3 = x3, 4 = y (out)

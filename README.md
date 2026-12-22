@@ -1,3 +1,5 @@
+[![Build Status](https://github.com/herumi/mzkp-rust/actions/workflows/main.yml/badge.svg)](https://github.com/herumi/mzkp-rust/actions/workflows/main.yml)
+
 # mzkp-rust
 
 Rust binding of [mzkp](https://github.com/herumi/mzkp), a zero-knowledge proof library on [mcl](https://github.com/herumi/mcl).
@@ -16,17 +18,17 @@ The curve is fixed at compile time. Choose exactly one feature.
 | `bn382` | bn382 and Grumpkin382 | `nova` |
 
 ```toml
-mzkp_rust = { version = "0.1", default-features = false, features = ["bls12-381"] }
+mzkp = { version = "0.1", default-features = false, features = ["bls12-381"] }
 ```
 
 Two configurations can't be linked into one program. This crate contains mcl, so it can't be used with the crate `mcl_rust` in one program.
 
 ## The API of mcl
 
-`Fp`, `Fp2`, `Fr`, `G1`, `G2`, `GT`, `pairing` and the other functions have the same API as [mcl_rust](https://github.com/herumi/mcl-rust), so the code for mcl_rust works by replacing `use mcl_rust::*` with `use mzkp_rust::*`.
+`Fp`, `Fp2`, `Fr`, `G1`, `G2`, `GT`, `pairing` and the other functions have the same API as [mcl_rust](https://github.com/herumi/mcl-rust), so the code for mcl_rust works by replacing `use mcl_rust::*` with `use mzkp::*`.
 
 ```rust
-use mzkp_rust::*;
+use mzkp::*;
 
 let mut p = G1::zero();
 let mut q = G2::zero();
@@ -56,7 +58,7 @@ The environment variables `MZKP_DIR` and `MCL_DIR` replace the sources of mzkp (
 ## Groth16
 
 ```rust
-use mzkp_rust::groth16::{self, ProvingKey, VerifyingKey};
+use mzkp::groth16::{self, ProvingKey, VerifyingKey};
 
 let pk = ProvingKey::from_zkey_file("circuit.zkey")?;
 let vk = VerifyingKey::from_zkey_file("circuit.zkey")?; // or VerifyingKey::from_json(verification_key.json)
@@ -78,8 +80,8 @@ std::fs::write("public.json", groth16::public_to_json(public))?;
 ## Nova
 
 ```rust
-use mzkp_rust::nova::*;
-use mzkp_rust::Fr;
+use mzkp::nova::*;
+use mzkp::Fr;
 
 // z_{i+1} = z_i^3 + z_i + 5
 // variables: 1 = x (in), 2 = x2, 3 = x3, 4 = y (out)

@@ -1,4 +1,4 @@
-use mzkp_rust::Fr;
+use mzkp::Fr;
 
 #[test]
 fn fr() {

@@ -1,8 +1,8 @@
 //! Groth16 for the files of Circom / snarkjs / rapidsnark.
 //!
 //! ```no_run
-//! use mzkp_rust::groth16::{self, ProvingKey, VerifyingKey};
-//! # fn main() -> Result<(), mzkp_rust::Error> {
+//! use mzkp::groth16::{self, ProvingKey, VerifyingKey};
+//! # fn main() -> Result<(), mzkp::Error> {
 //! let pk = ProvingKey::from_zkey_file("circuit.zkey")?;
 //! let vk = VerifyingKey::from_zkey_file("circuit.zkey")?;
 //! let z = groth16::load_wtns_file("witness.wtns")?;

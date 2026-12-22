@@ -19,8 +19,8 @@
 
 #[cfg(any(feature = "bn254", feature = "bls12-381"))]
 mod conv {
-    use mzkp_rust::groth16::{self, Proof, VerifyingKey};
-    use mzkp_rust::Fr;
+    use mzkp::groth16::{self, Proof, VerifyingKey};
+    use mzkp::Fr;
     use std::path::Path;
 
     pub type Result<T> = std::result::Result<T, String>;
@@ -43,7 +43,7 @@ mod conv {
     fn write_text(path: &str, s: String) -> Result<()> {
         write(path, (s + "\n").as_bytes())
     }
-    fn err<T>(path: &str, r: std::result::Result<T, mzkp_rust::Error>) -> Result<T> {
+    fn err<T>(path: &str, r: std::result::Result<T, mzkp::Error>) -> Result<T> {
         r.map_err(|e| format!("{}: {}", path, e))
     }
 

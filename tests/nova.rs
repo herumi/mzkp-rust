@@ -1,8 +1,8 @@
 // the same flow as test/mzkp_c_test.cpp of mzkp
 #![cfg(any(feature = "bn254", feature = "bn382"))]
 
-use mzkp_rust::nova::*;
-use mzkp_rust::{Error, Fr};
+use mzkp::nova::*;
+use mzkp::{Error, Fr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
@@ -103,11 +103,11 @@ fn ivc() {
     assert_eq!(zn, [expect]);
     // the result does not depend on the number of threads (0: back to the default)
     for n in [1, 3, 0] {
-        unsafe { mzkp_rust::set_num_threads(n) };
+        unsafe { mzkp::set_num_threads(n) };
         assert_eq!(rs.verify(&pp, num_steps, &z0).unwrap(), zn);
     }
     // the kept buffers may be freed at any time between the calls
-    unsafe { mzkp_rust::free_buffers() };
+    unsafe { mzkp::free_buffers() };
     assert_eq!(rs.verify(&pp, num_steps, &z0).unwrap(), zn);
     assert_eq!(
         rs.verify(&pp, num_steps + 1, &z0).err(),

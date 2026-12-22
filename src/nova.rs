@@ -10,15 +10,15 @@
 //! - The data are not compatible with those of nova-snark.
 //!
 //! ```no_run
-//! use mzkp_rust::nova::*;
-//! use mzkp_rust::Fr;
+//! use mzkp::nova::*;
+//! use mzkp::Fr;
 //! # struct Cubic;
 //! # impl StepCircuit for Cubic {
 //! #     fn arity(&self) -> usize { 1 }
 //! #     fn r1cs(&self) -> R1cs { R1cs::default() }
 //! #     fn witness(&self, _z_in: &[Fr], _w: &mut [Fr]) -> bool { true }
 //! # }
-//! # fn main() -> Result<(), mzkp_rust::Error> {
+//! # fn main() -> Result<(), mzkp::Error> {
 //! let c = Circuit::new(Cubic)?;
 //! let pp = PublicParams::setup(&c)?;
 //! let z0 = [Fr::from_int(3)];

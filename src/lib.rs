@@ -13,7 +13,7 @@
 //!
 //! [`Fp`], [`Fr`], [`G1`], [`G2`], [`GT`] and the pairing have the same API as [mcl_rust](https://github.com/herumi/mcl-rust)
 //! (`src/api.rs` is a copy of the file of mcl_rust).
-//! mzkp_rust links its own mcl, so it can't be used with mcl_rust in the same program.
+//! This crate links its own mcl, so it can't be used with mcl_rust in the same program.
 //!
 //! The library is initialized at the first use, so [`init`] need not be called.
 //! It is kept for the source compatibility with mcl_rust.

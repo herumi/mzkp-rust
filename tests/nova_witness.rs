@@ -1,8 +1,8 @@
 // a separate file (process) from nova.rs, which calls set_num_threads
 #![cfg(any(feature = "bn254", feature = "bn382"))]
 
-use mzkp_rust::nova::*;
-use mzkp_rust::{Error, Fr};
+use mzkp::nova::*;
+use mzkp::{Error, Fr};
 
 fn cubic_r1cs() -> R1cs {
     let one = Fr::one();

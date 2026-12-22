@@ -1,5 +1,5 @@
 [package]
-name = "mzkp_rust"
+name = "mzkp"
 version = "0.1.0"
 authors = ["MITSUNARI Shigeo <herumi@nifty.com>"]
 description = "Rust binding of mzkp, a zero-knowledge proof library on mcl (Groth16 and Nova IVC)"
@@ -11,6 +11,27 @@ keywords = ["zkp", "groth16", "nova", "snark", "cryptography"]
 categories = ["cryptography", "api-bindings"]
 # build.rs links the static native libraries libmzkp.a and libmcl.a.
 links = "mzkp"
+# Whitelist the published files; only the parts of the mzkp and mcl submodules
+# needed by build.rs (native/CMakeLists.txt) are shipped.
+include = [
+    "/src/**",
+    "/build.rs",
+    "/native/CMakeLists.txt",
+    "/README.md",
+    "/LICENSE",
+    "/examples/**",
+    "/tests/*.rs",
+    "/tests/data/**",
+    "/mzkp/LICENSE",
+    "/mzkp/include/**",
+    "/mzkp/src/*.cpp",
+    "/mzkp/src/*.hpp",
+    "/mzkp/src/mcl/CMakeLists.txt",
+    "/mzkp/src/mcl/cmake/**",
+    "/mzkp/src/mcl/include/**",
+    "/mzkp/src/mcl/src/**",
+    "/mzkp/src/mcl/COPYRIGHT",
+]
 
 [features]
 # The curve is fixed at compile time. Choose exactly one of them

@@ -7,7 +7,7 @@
     clippy::op_ref
 )]
 
-use mzkp_rust::*;
+use mzkp::*;
 use std::mem;
 
 macro_rules! field_test {

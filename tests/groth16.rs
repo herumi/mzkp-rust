@@ -1,8 +1,8 @@
 // the same flow as test/groth16_c_test.cpp of mzkp
 #![cfg(any(feature = "bn254", feature = "bls12-381"))]
 
-use mzkp_rust::groth16::{self, Proof, ProvingKey, VerifyingKey};
-use mzkp_rust::{Error, Fr};
+use mzkp::groth16::{self, Proof, ProvingKey, VerifyingKey};
+use mzkp::{Error, Fr};
 
 // the cubic circuit: y = x^3 + x + c, the public signals are (y, c) = (35, 5)
 #[cfg(feature = "bn254")]
