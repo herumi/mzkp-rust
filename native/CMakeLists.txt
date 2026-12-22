@@ -19,12 +19,13 @@ endif()
 # MCL_FP_BIT, MCL_FR_BIT and MCL_USE_GRUMPKIN are given by build.rs
 add_subdirectory("${MZKP_MCL_DIR}" mcl EXCLUDE_FROM_ALL)
 
-set(MZKP_SRC "")
+# common.cpp has the functions of mzkp/common.h, which every configuration needs
+set(MZKP_SRC "${MZKP_DIR}/src/common.cpp")
 if(MZKP_IVC)
 	list(APPEND MZKP_SRC "${MZKP_DIR}/src/mzkp.cpp")
 endif()
 if(MZKP_GROTH16)
-	list(APPEND MZKP_SRC "${MZKP_DIR}/src/mzkp_groth16.cpp")
+	list(APPEND MZKP_SRC "${MZKP_DIR}/src/groth16.cpp")
 endif()
 add_library(mzkp STATIC ${MZKP_SRC})
 set_target_properties(mzkp PROPERTIES

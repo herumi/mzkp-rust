@@ -1,0 +1,3 @@
+[submodule "mzkp"]
+	path = mzkp
+	url = https://github.com/herumi/mzkp
