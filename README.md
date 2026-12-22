@@ -3,6 +3,12 @@
 # mzkp-rust
 
 Rust binding of [mzkp](https://github.com/herumi/mzkp), a zero-knowledge proof library on [mcl](https://github.com/herumi/mcl).
+The name of the crate is `mzkp`.
+
+```toml
+[dependencies]
+mzkp = "0.1"
+```
 
 - `groth16`: the prover and the verifier of Groth16 for the files of Circom / snarkjs / rapidsnark (`.zkey`, `.wtns`, `.r1cs`, `proof.json`, `public.json`, `verification_key.json`)
 - `nova`: the IVC of Nova (`PublicParams`, `RecursiveSNARK`, `CompressedSNARK`)
@@ -16,6 +22,8 @@ The curve is fixed at compile time. Choose exactly one feature.
 | `bn254` (default) | bn254 and Grumpkin | `groth16`, `nova` |
 | `bls12-381` | BLS12-381 | `groth16` |
 | `bn382` | bn382 and Grumpkin382 | `nova` |
+
+To choose a curve other than the default, disable the default feature.
 
 ```toml
 mzkp = { version = "0.1", default-features = false, features = ["bls12-381"] }
