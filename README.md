@@ -63,6 +63,30 @@ cargo test --no-default-features --features bn382
 
 The environment variables `MZKP_DIR` and `MCL_DIR` replace the sources of mzkp (default: `mzkp/`) and mcl (default: `src/mcl` of mzkp).
 
+### WebAssembly (wasm32-wasip1)
+
+The target is `wasm32-wasip1` only (`wasm32-unknown-unknown` is not supported because mzkp needs libc and libc++).
+It needs [wasi-sdk](https://github.com/WebAssembly/wasi-sdk) instead of CMake. Set `WASI_SDK_PATH` to its directory. `build.rs` compiles the sources by `clang++` of wasi-sdk and links its libc++.
+
+```
+rustup target add wasm32-wasip1
+export WASI_SDK_PATH=/path/to/wasi-sdk
+cargo run --release --target wasm32-wasip1 --example wasm_groth16_verify
+# => ok
+cargo test --release --target wasm32-wasip1 --test groth16 -- --skip setup
+cargo test --release --target wasm32-wasip1 --test nova --test nova_witness
+```
+
+`WASI_SDK_PATH` is needed by every build for wasm (e.g. set it in the profile of the shell).
+`.cargo/config.toml` sets the runner of `cargo run` and `cargo test` for wasm to `node tests/run_wasi.mjs`, so run them in the top directory of the repository. The module is `target/wasm32-wasip1/release/examples/wasm_groth16_verify.wasm`.
+
+- It is tested with wasi-sdk 35, Rust 1.87 and Node.js v26: Groth16 of `bn254` and `bls12-381`, and the IVC (`nova`) of `bn254` and `bn382`.
+- The native code uses the exception handling of WebAssembly (the new format, `exnref`), so the runtime must support it.
+- The module has one thread.
+- The random bytes are from `random_get` of WASI. No directory need be shown to the module unless the functions of files (`from_zkey_file`, ...) are used.
+- The crate defines the symbol `cryptoGetRandomValues`, which the random generator of mcl calls.
+- A panic aborts the program on wasm, so a panic in `StepCircuit::witness` is not converted into an error.
+
 ## Groth16
 
 ```rust

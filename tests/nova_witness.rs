@@ -64,7 +64,13 @@ fn witness_failure() {
     let good = Circuit::new(Good).unwrap();
     let pp = PublicParams::setup(&good).unwrap();
     let z0 = [Fr::from_int(3)];
-    for panics in [false, true] {
+    // A panic aborts the program if the panic strategy is abort (the default of wasm32-wasip1), so only the failure is tested there.
+    let cases: &[bool] = if cfg!(panic = "unwind") {
+        &[false, true]
+    } else {
+        &[false]
+    };
+    for &panics in cases {
         let bad = Circuit::new(Bad(panics)).unwrap();
         let r = RecursiveSNARK::new(&pp, &bad, &z0).and_then(|mut rs| {
             rs.prove_step(&pp, &bad)?;

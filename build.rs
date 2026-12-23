@@ -1,5 +1,6 @@
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
 fn has_feature(name: &str) -> bool {
     // Cargo sets CARGO_FEATURE_<name> where <name> is in upper case and '-' is replaced by '_'
@@ -57,6 +58,11 @@ fn main() {
         mcl_dir.join("include").display()
     );
 
+    if env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default() == "wasm32" {
+        build_wasm(&mzkp_dir, &mcl_dir, fp_bit, fr_bit, grumpkin, ivc, groth16);
+        return;
+    }
+
     let on_off = |b: bool| if b { "ON" } else { "OFF" };
     let mut config = cmake::Config::new("native");
     config
@@ -85,4 +91,100 @@ fn main() {
     );
     println!("cargo:rustc-link-lib=static=mzkp");
     println!("cargo:rustc-link-lib=static=mcl");
+}
+
+// wasm32-wasip1: compile the sources by clang++ of wasi-sdk without CMake.
+// mzkp needs the STL and the exceptions, so libc++, libc++abi and libunwind of wasi-sdk (the variant with the exceptions) are linked.
+// WASI_SDK_PATH: the directory of wasi-sdk
+fn build_wasm(
+    mzkp_dir: &Path,
+    mcl_dir: &Path,
+    fp_bit: &str,
+    fr_bit: &str,
+    grumpkin: &str,
+    ivc: bool,
+    groth16: bool,
+) {
+    let target = env::var("TARGET").unwrap();
+    if target != "wasm32-wasip1" {
+        panic!("the wasm target is wasm32-wasip1 only (not {})", target);
+    }
+    println!("cargo:rerun-if-env-changed=WASI_SDK_PATH");
+    let sdk = PathBuf::from(
+        env::var_os("WASI_SDK_PATH").expect("set WASI_SDK_PATH to the directory of wasi-sdk"),
+    );
+    let bin = sdk.join("bin");
+    let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
+
+    let mut srcs = vec![
+        mcl_dir.join("src").join("fp.cpp"),
+        mzkp_dir.join("src").join("common.cpp"),
+    ];
+    if ivc {
+        srcs.push(mzkp_dir.join("src").join("mzkp.cpp"));
+    }
+    if groth16 {
+        srcs.push(mzkp_dir.join("src").join("groth16.cpp"));
+    }
+    let mut children = Vec::new();
+    let mut objs = Vec::new();
+    for src in &srcs {
+        let obj = out_dir.join(src.file_stem().unwrap()).with_extension("o");
+        let child = Command::new(bin.join("clang++"))
+            .args([
+                "--target=wasm32-wasip1",
+                "-std=c++17",
+                "-O3",
+                "-DNDEBUG",
+                "-fwasm-exceptions",
+                "-mllvm",
+                "-wasm-use-legacy-eh=false",
+                "-DMCL_DONT_USE_OPENSSL",
+                // the random generator of mcl calls cryptoGetRandomValues of src/lib.rs instead of opening /dev/urandom
+                "-DMCL_USE_WEB_CRYPTO_API",
+            ])
+            .arg(format!("-DMCL_FP_BIT={}", fp_bit))
+            .arg(format!("-DMCL_FR_BIT={}", fr_bit))
+            .arg(format!("-DMCL_USE_GRUMPKIN={}", grumpkin))
+            .arg("-I")
+            .arg(mcl_dir.join("include"))
+            .arg("-I")
+            .arg(mcl_dir.join("src"))
+            .arg("-I")
+            .arg(mzkp_dir.join("include"))
+            .arg("-c")
+            .arg("-o")
+            .arg(&obj)
+            .arg(src)
+            .spawn()
+            .expect("failed to run clang++ of wasi-sdk");
+        children.push((src, child));
+        objs.push(obj);
+    }
+    for (src, mut child) in children {
+        let status = child.wait().unwrap();
+        assert!(status.success(), "failed to compile {}", src.display());
+    }
+    let lib = out_dir.join("libmzkp.a");
+    let _ = std::fs::remove_file(&lib);
+    let status = Command::new(bin.join("llvm-ar"))
+        .arg("crs")
+        .arg(&lib)
+        .args(&objs)
+        .status()
+        .expect("failed to run llvm-ar of wasi-sdk");
+    assert!(status.success(), "llvm-ar failed");
+
+    let eh = sdk
+        .join("share")
+        .join("wasi-sysroot")
+        .join("lib")
+        .join("wasm32-wasip1")
+        .join("eh");
+    println!("cargo:rustc-link-search=native={}", out_dir.display());
+    println!("cargo:rustc-link-search=native={}", eh.display());
+    println!("cargo:rustc-link-lib=static=mzkp");
+    println!("cargo:rustc-link-lib=static=c++");
+    println!("cargo:rustc-link-lib=static=c++abi");
+    println!("cargo:rustc-link-lib=static=unwind");
 }

@@ -19,6 +19,7 @@
 //! It is kept for the source compatibility with mcl_rust.
 
 extern crate alloc;
+#[cfg(not(target_arch = "wasm32"))]
 extern crate link_cplusplus;
 
 mod ffi;
@@ -153,6 +154,18 @@ pub fn init(curve: CurveType) -> bool {
 // used by set_by_csprng of api.rs
 fn fill_random(buf: &mut [u8]) {
     getrandom::getrandom(buf).expect("getrandom failed");
+}
+
+// The random generator of mcl in the native code (the provers) calls this function on wasm (MCL_USE_WEB_CRYPTO_API of build.rs),
+// so that /dev/urandom need not be shown to the module. The bytes are from random_get of WASI.
+#[cfg(target_arch = "wasm32")]
+#[no_mangle]
+extern "C" fn cryptoGetRandomValues(buf: *mut u8, n: i32) {
+    if buf.is_null() || n <= 0 {
+        return;
+    }
+    // a panic aborts the program (the caller can't continue without the random bytes)
+    fill_random(unsafe { std::slice::from_raw_parts_mut(buf, n as usize) });
 }
 
 /// Sets the number of the threads used by the provers and the verifiers.

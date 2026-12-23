@@ -1,0 +1,3 @@
+# the runner of cargo test / cargo run for wasm32-wasip1 (Node.js)
+[target.wasm32-wasip1]
+runner = "node --no-warnings tests/run_wasi.mjs"
