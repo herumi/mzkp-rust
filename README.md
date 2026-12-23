@@ -1,9 +1,11 @@
 [![Build Status](https://github.com/herumi/mzkp-rust/actions/workflows/main.yml/badge.svg)](https://github.com/herumi/mzkp-rust/actions/workflows/main.yml)
+[![crates.io](https://img.shields.io/crates/v/mzkp.svg)](https://crates.io/crates/mzkp)
+[![docs.rs](https://docs.rs/mzkp/badge.svg)](https://docs.rs/mzkp)
 
 # mzkp-rust
 
 Rust binding of [mzkp](https://github.com/herumi/mzkp), a zero-knowledge proof library on [mcl](https://github.com/herumi/mcl).
-The name of the crate is `mzkp`.
+The name of the crate is [`mzkp`](https://crates.io/crates/mzkp).
 
 ```toml
 [dependencies]
