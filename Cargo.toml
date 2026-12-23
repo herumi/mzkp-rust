@@ -1,6 +1,6 @@
 [package]
 name = "mzkp"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["MITSUNARI Shigeo <herumi@nifty.com>"]
 description = "Rust binding of mzkp, a zero-knowledge proof library on mcl (Groth16 and Nova IVC)"
 license = "BSD-3-Clause"

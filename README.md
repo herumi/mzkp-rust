@@ -9,7 +9,7 @@ The name of the crate is [`mzkp`](https://crates.io/crates/mzkp).
 
 ```toml
 [dependencies]
-mzkp = "0.1"
+mzkp = "0.2"
 ```
 
 - `groth16`: the prover and the verifier of Groth16 for the files of Circom / snarkjs / rapidsnark (`.zkey`, `.wtns`, `.r1cs`, `proof.json`, `public.json`, `verification_key.json`)
@@ -28,7 +28,7 @@ The curve is fixed at compile time. Choose exactly one feature.
 To choose a curve other than the default, disable the default feature.
 
 ```toml
-mzkp = { version = "0.1", default-features = false, features = ["bls12-381"] }
+mzkp = { version = "0.2", default-features = false, features = ["bls12-381"] }
 ```
 
 Two configurations can't be linked into one program. This crate contains mcl, so it can't be used with the crate `mcl_rust` in one program.
