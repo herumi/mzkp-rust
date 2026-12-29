@@ -58,6 +58,11 @@ fn main() {
         mcl_dir.join("include").display()
     );
 
+    println!("cargo:rustc-check-cfg=cfg(mcl_grumpkin)");
+    if grumpkin != "0" {
+        println!("cargo:rustc-cfg=mcl_grumpkin");
+    }
+
     if env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default() == "wasm32" {
         build_wasm(&mzkp_dir, &mcl_dir, fp_bit, fr_bit, grumpkin, ivc, groth16);
         return;
