@@ -56,3 +56,5 @@ link-cplusplus = "1"
 
 [build-dependencies]
 cmake = "0.1"
+# finds clang-cl of Visual Studio (already a dependency of cmake via cc)
+find-msvc-tools = "0.1"

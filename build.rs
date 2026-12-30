@@ -86,6 +86,23 @@ fn main() {
     if target_arch != "x86_64" {
         config.define("CMAKE_CXX_COMPILER", "clang++");
     }
+    // On x86_64 Windows prefer clang-cl, which makes faster code than cl (see build.rs of mcl-rust).
+    // The Visual Studio generator ignores CMAKE_CXX_COMPILER, so select the ClangCL toolset;
+    // it uses clang-cl of Visual Studio (the component "C++ Clang tools for Windows"), not the one in PATH.
+    // A generator given by CMAKE_GENERATOR is left as it is.
+    let target = env::var("TARGET").unwrap_or_default();
+    println!("cargo:rerun-if-env-changed=CMAKE_GENERATOR");
+    if target == "x86_64-pc-windows-msvc" && env::var_os("CMAKE_GENERATOR").is_none() {
+        if find_msvc_tools::find_tool(&target, "clang-cl.exe").is_some() {
+            // cmake-rs drops its default host=x64 when a toolset is given.
+            config.generator_toolset("ClangCL,host=x64");
+        } else {
+            println!(
+                "cargo:warning=clang-cl of Visual Studio is not found: mcl and mzkp are built by cl \
+                 (slower). Install \"C++ Clang tools for Windows\" of Visual Studio."
+            );
+        }
+    }
     let dst = config.build();
     let lib_dir = dst.join("build").join("lib");
     println!("cargo:rustc-link-search=native={}", lib_dir.display());
