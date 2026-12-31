@@ -147,5 +147,54 @@ fn gg() {
             assert_eq!(ws[i], zs[i]);
             assert!(ws[i].is_zero() || ws[i].z.is_one());
         }
+        GG::normalize_vec_in_place(&mut zs);
+        for i in 0..n {
+            assert_eq!(zs[i], ws[i]);
+            assert!(zs[i].is_zero() || zs[i].z.is_one());
+        }
+    }
+
+    // mul_vec_i64_mt, mul_vec_u64_mt
+    for n in [0, 1, 2, 3, 4, 15, 16, 50, 300] {
+        let edge = [0, 1, -1, i64::MAX, i64::MIN, 0x1234_5678, -0x1234_5678];
+        let mut xs = vec![GG::zero(); n];
+        let mut ys = vec![0i64; n];
+        let mut us = vec![0u64; n];
+        let mut ok_i = GG::zero();
+        let mut ok_u = GG::zero();
+        for i in 0..n {
+            let mut r = Fp::zero();
+            r.set_by_csprng();
+            GG::mul(&mut xs[i], &P, &r);
+            let buf = r.serialize();
+            let v = u64::from_le_bytes(buf[0..8].try_into().unwrap());
+            // small values, full 64-bit values and the edge cases
+            ys[i] = match i % 3 {
+                0 => edge[(i / 3) % edge.len()],
+                1 => (v as i64) >> 48,
+                _ => v as i64,
+            };
+            us[i] = if i % 5 == 0 { u64::MAX } else { v >> (i % 64) };
+            let mut t = GG::zero();
+            GG::mul(
+                &mut t,
+                &xs[i],
+                &Fp::from_str(&ys[i].to_string(), 10).unwrap(),
+            );
+            ok_i += t;
+            GG::mul(
+                &mut t,
+                &xs[i],
+                &Fp::from_str(&us[i].to_string(), 10).unwrap(),
+            );
+            ok_u += t;
+        }
+        for cpu_n in [0, 1, 2] {
+            let mut g = GG::zero();
+            GG::mul_vec_i64_mt(&mut g, &xs, &ys, cpu_n);
+            assert_eq!(g, ok_i);
+            GG::mul_vec_u64_mt(&mut g, &xs, &us, cpu_n);
+            assert_eq!(g, ok_u);
+        }
     }
 }

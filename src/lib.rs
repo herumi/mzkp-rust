@@ -33,7 +33,6 @@ pub mod nova;
 
 use std::ffi::CString;
 use std::fmt;
-use std::os::raw::c_void;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
