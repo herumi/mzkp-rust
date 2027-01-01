@@ -15,6 +15,11 @@ mzkp = "0.2"
 - `groth16`: the prover and the verifier of Groth16 for the files of Circom / snarkjs / rapidsnark (`.zkey`, `.wtns`, `.r1cs`, `proof.json`, `public.json`, `verification_key.json`)
 - `nova`: the IVC of Nova (`PublicParams`, `RecursiveSNARK`, `CompressedSNARK`)
 
+# News
+
+- 2027/01/01 v0.3.0: update mzkp to v0.92
+- 2026/12/23 v0.2.0: release
+
 ## Features
 
 The curve is fixed at compile time. Choose exactly one feature.
