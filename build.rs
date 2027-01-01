@@ -33,19 +33,24 @@ fn main() {
         Some(d) => PathBuf::from(d),
         None => manifest.join("mzkp"),
     };
-    let mzkp_dir = mzkp_dir.canonicalize().unwrap_or_else(|_| {
+    // A relative path is resolved from the current directory of build.rs (the directory of Cargo.toml).
+    // Don't use canonicalize(): on Windows it returns a verbatim path (\\?\C:\...),
+    // which CMake passes to ml64 as //?/C:/... and ml64 takes it for a command-line option.
+    let mzkp_dir = std::path::absolute(&mzkp_dir).unwrap();
+    if !mzkp_dir.join("src").join("mzkp.cpp").exists() {
         panic!(
             "{} is not found: run git submodule update --init --recursive or set MZKP_DIR",
             mzkp_dir.display()
-        )
-    });
+        );
+    }
     let mcl_dir = match env::var_os("MCL_DIR") {
         Some(d) => PathBuf::from(d),
         None => mzkp_dir.join("src").join("mcl"),
     };
-    let mcl_dir = mcl_dir
-        .canonicalize()
-        .unwrap_or_else(|_| panic!("{} is not found: set MCL_DIR", mcl_dir.display()));
+    let mcl_dir = std::path::absolute(&mcl_dir).unwrap();
+    if !mcl_dir.join("CMakeLists.txt").exists() {
+        panic!("{} is not found: set MCL_DIR", mcl_dir.display());
+    }
     println!("cargo:rerun-if-changed=native/CMakeLists.txt");
     println!("cargo:rerun-if-changed={}", mzkp_dir.join("src").display());
     println!(
@@ -57,6 +62,11 @@ fn main() {
         "cargo:rerun-if-changed={}",
         mcl_dir.join("include").display()
     );
+
+    println!("cargo:rustc-check-cfg=cfg(mcl_grumpkin)");
+    if grumpkin != "0" {
+        println!("cargo:rustc-cfg=mcl_grumpkin");
+    }
 
     if env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default() == "wasm32" {
         build_wasm(&mzkp_dir, &mcl_dir, fp_bit, fr_bit, grumpkin, ivc, groth16);
@@ -80,6 +90,31 @@ fn main() {
     let target_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
     if target_arch != "x86_64" {
         config.define("CMAKE_CXX_COMPILER", "clang++");
+    }
+    // On x86_64 Windows prefer clang-cl, which makes faster code than cl (see build.rs of mcl-rust).
+    // The Visual Studio generator ignores CMAKE_CXX_COMPILER, so select the ClangCL toolset;
+    // it uses clang-cl of Visual Studio (the component "C++ Clang tools for Windows"), not the one in PATH.
+    // A generator given by CMAKE_GENERATOR is left as it is.
+    let target = env::var("TARGET").unwrap_or_default();
+    if target.ends_with("-msvc") {
+        // mcl uses the static CRT (/MT) by default; Rust uses the DLL one (/MD) unless crt-static is enabled.
+        // native/CMakeLists.txt uses the same runtime for mzkp.
+        let features = env::var("CARGO_CFG_TARGET_FEATURE").unwrap_or_default();
+        if !features.split(',').any(|f| f == "crt-static") {
+            config.define("MCL_MSVC_RUNTIME_DLL", "ON");
+        }
+    }
+    println!("cargo:rerun-if-env-changed=CMAKE_GENERATOR");
+    if target == "x86_64-pc-windows-msvc" && env::var_os("CMAKE_GENERATOR").is_none() {
+        if find_msvc_tools::find_tool(&target, "clang-cl.exe").is_some() {
+            // cmake-rs drops its default host=x64 when a toolset is given.
+            config.generator_toolset("ClangCL,host=x64");
+        } else {
+            println!(
+                "cargo:warning=clang-cl of Visual Studio is not found: mcl and mzkp are built by cl \
+                 (slower). Install \"C++ Clang tools for Windows\" of Visual Studio."
+            );
+        }
     }
     let dst = config.build();
     let lib_dir = dst.join("build").join("lib");

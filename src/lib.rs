@@ -15,6 +15,9 @@
 //! (`src/api.rs` is a copy of the file of mcl_rust).
 //! This crate links its own mcl, so it can't be used with mcl_rust in the same program.
 //!
+//! `GG` (the partner curve of the features `bn254` and `bn382`: Grumpkin / Grumpkin382) is also available
+//! with the same API as mcl_rust.
+//!
 //! The library is initialized at the first use, so [`init`] need not be called.
 //! It is kept for the source compatibility with mcl_rust.
 
@@ -30,7 +33,6 @@ pub mod nova;
 
 use std::ffi::CString;
 use std::fmt;
-use std::os::raw::c_void;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
@@ -236,6 +238,6 @@ pub(crate) fn get_bytes_exact(
     Ok(buf)
 }
 
-// the declarations of the C API of mcl, CurveType, Fp, Fp2, Fr, G1, G2, GT and the pairing functions.
+// the declarations of the C API of mcl, CurveType, Fp, Fp2, Fr, G1, G2, GT, GG and the pairing functions.
 // It is a copy of src/api.rs of mcl_rust and must not be modified here.
 include!("api.rs");

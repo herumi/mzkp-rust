@@ -65,6 +65,8 @@ cargo test --no-default-features --features bn382
 
 The environment variables `MZKP_DIR` and `MCL_DIR` replace the sources of mzkp (default: `mzkp/`) and mcl (default: `src/mcl` of mzkp).
 
+`GG` (the partner curve of the features `bn254` and `bn382`: Grumpkin / Grumpkin382) is available with the same API as mcl_rust.
+
 ### WebAssembly (wasm32-wasip1)
 
 The target is `wasm32-wasip1` only (`wasm32-unknown-unknown` is not supported because mzkp needs libc and libc++).

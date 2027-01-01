@@ -27,6 +27,11 @@ endif()
 if(MZKP_GROTH16)
 	list(APPEND MZKP_SRC "${MZKP_DIR}/src/groth16.cpp")
 endif()
+if(MSVC)
+	# the same runtime library as mcl (MCL_MSVC_RUNTIME_DLL is its option: /MD if ON, /MT if OFF);
+	# CMAKE_MSVC_RUNTIME_LIBRARY set in the directory of mcl is not visible here
+	set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>$<$<BOOL:${MCL_MSVC_RUNTIME_DLL}>:DLL>")
+endif()
 add_library(mzkp STATIC ${MZKP_SRC})
 set_target_properties(mzkp PROPERTIES
 	CXX_STANDARD 17

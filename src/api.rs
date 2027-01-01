@@ -1,6 +1,6 @@
 // The part of the binding which does not depend on how the native library is
 // built and initialized: the declarations of the C API of mcl, `CurveType`,
-// `Fp`, `Fp2`, `Fr`, `G1`, `G2`, `GT` and the pairing functions.
+// `Fp`, `Fp2`, `Fr`, `G1`, `G2`, `GT`, `GG` and the pairing functions.
 //
 // This file is included by `lib.rs` with `include!`. It is written so that
 // another crate which links its own mcl (e.g. mzkp) can include a copy of
@@ -18,6 +18,7 @@
 
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::ffi::{c_int, c_void};
 use core::mem::MaybeUninit;
 use core::ops::Neg;
 use core::ops::{Add, AddAssign};
@@ -25,6 +26,13 @@ use core::ops::{Div, DivAssign};
 use core::ops::{Mul, MulAssign};
 use core::ops::{Sub, SubAssign};
 use core::primitive::str;
+
+// the type of `y` of `mclBn*_mulVecIntMT`
+const MCL_MULVEC_U64: c_int = 0; // y is const uint64_t*
+const MCL_MULVEC_I64: c_int = 1; // y is const int64_t*
+// the operation of `mclBn*_vecOp`
+const MCL_VECOP_MUL_ADD: c_int = 0; // z[i] += x[i] * y[0]
+const MCL_VECOP_LERP: c_int = 1; // z[i] += (x[i] - z[i]) * y[0]
 
 #[allow(non_snake_case)]
 extern "C" {
@@ -66,6 +74,9 @@ extern "C" {
     fn mclBnFr_inv(y: *mut Fr, x: *const Fr);
     fn mclBnFr_sqr(y: *mut Fr, x: *const Fr);
     fn mclBnFr_squareRoot(y: *mut Fr, x: *const Fr) -> i32;
+    fn mclBnFr_innerProduct(z: *mut Fr, x: *const Fr, y: *const Fr, n: usize);
+    fn mclBnFr_invVec(y: *mut Fr, x: *const Fr, n: usize) -> usize;
+    fn mclBnFr_vecOp(z: *mut Fr, x: *const Fr, y: *const Fr, n: usize, mode: c_int) -> c_int;
 
     // Fp
     fn mclBnFp_isEqual(x: *const Fp, y: *const Fp) -> i32;
@@ -95,10 +106,14 @@ extern "C" {
     fn mclBnFp_inv(y: *mut Fp, x: *const Fp);
     fn mclBnFp_sqr(y: *mut Fp, x: *const Fp);
     fn mclBnFp_squareRoot(y: *mut Fp, x: *const Fp) -> i32;
+    fn mclBnFp_innerProduct(z: *mut Fp, x: *const Fp, y: *const Fp, n: usize);
+    fn mclBnFp_invVec(y: *mut Fp, x: *const Fp, n: usize) -> usize;
+    fn mclBnFp_vecOp(z: *mut Fp, x: *const Fp, y: *const Fp, n: usize, mode: c_int) -> c_int;
 
     // Fp2
     fn mclBnFp2_isEqual(x: *const Fp2, y: *const Fp2) -> i32;
     fn mclBnFp2_isZero(x: *const Fp2) -> i32;
+    fn mclBnFp2_isOne(x: *const Fp2) -> i32;
 
     fn mclBnFp2_serialize(buf: *mut u8, maxBufSize: usize, x: *const Fp2) -> usize;
     fn mclBnFp2_deserialize(x: *mut Fp2, buf: *const u8, bufSize: usize) -> usize;
@@ -133,6 +148,16 @@ extern "C" {
     fn mclBnG1_hashAndMapTo(x: *mut G1, buf: *const u8, bufSize: usize) -> i32;
     fn mclBnG1_mulVec(z: *mut G1, x: *const G1, y: *const Fr, n: usize);
     fn mclBnG1_mulVecMT(z: *mut G1, x: *const G1, y: *const Fr, n: usize, cpuN: usize);
+    fn mclBnG1_mulVecIntMT(
+        z: *mut G1,
+        x: *const G1,
+        y: *const c_void,
+        n: usize,
+        cpuN: usize,
+        mode: c_int,
+    ) -> c_int;
+    fn mclBnG1_mulEach(x: *mut G1, y: *const Fr, n: usize);
+    fn mclBnG1_normalizeVec(y: *mut G1, x: *const G1, n: usize);
 
     // G2
     fn mclBnG2_isEqual(x: *const G2, y: *const G2) -> i32;
@@ -154,6 +179,15 @@ extern "C" {
     fn mclBnG2_hashAndMapTo(x: *mut G2, buf: *const u8, bufSize: usize) -> i32;
     fn mclBnG2_mulVec(z: *mut G2, x: *const G2, y: *const Fr, n: usize);
     fn mclBnG2_mulVecMT(z: *mut G2, x: *const G2, y: *const Fr, n: usize, cpuN: usize);
+    fn mclBnG2_mulVecIntMT(
+        z: *mut G2,
+        x: *const G2,
+        y: *const c_void,
+        n: usize,
+        cpuN: usize,
+        mode: c_int,
+    ) -> c_int;
+    fn mclBnG2_normalizeVec(y: *mut G2, x: *const G2, n: usize);
 
     // GT
     fn mclBnGT_isEqual(x: *const GT, y: *const GT) -> i32;
@@ -179,13 +213,49 @@ extern "C" {
     fn mclBnGT_pow(z: *mut GT, x: *const GT, y: *const Fr);
 }
 
+#[cfg(mcl_grumpkin)]
+#[allow(non_snake_case)]
+extern "C" {
+    fn mclBnGG_getBasePoint(x: *mut GG) -> i32;
+
+    fn mclBnGG_isEqual(x: *const GG, y: *const GG) -> i32;
+    fn mclBnGG_isValid(x: *const GG) -> i32;
+    fn mclBnGG_isZero(x: *const GG) -> i32;
+
+    fn mclBnGG_setStr(x: *mut GG, buf: *const u8, bufSize: usize, ioMode: i32) -> i32;
+    fn mclBnGG_getStr(buf: *mut u8, maxBufSize: usize, x: *const GG, ioMode: i32) -> usize;
+    fn mclBnGG_serialize(buf: *mut u8, maxBufSize: usize, x: *const GG) -> usize;
+    fn mclBnGG_deserialize(x: *mut GG, buf: *const u8, bufSize: usize) -> usize;
+
+    fn mclBnGG_add(z: *mut GG, x: *const GG, y: *const GG);
+    fn mclBnGG_sub(z: *mut GG, x: *const GG, y: *const GG);
+    fn mclBnGG_neg(y: *mut GG, x: *const GG);
+
+    fn mclBnGG_dbl(y: *mut GG, x: *const GG);
+    fn mclBnGG_mul(z: *mut GG, x: *const GG, y: *const Fp);
+    fn mclBnGG_mulCT(z: *mut GG, x: *const GG, y: *const Fp);
+    fn mclBnGG_normalize(y: *mut GG, x: *const GG);
+    fn mclBnGG_mulVec(z: *mut GG, x: *const GG, y: *const Fp, n: usize);
+    fn mclBnGG_mulVecMT(z: *mut GG, x: *const GG, y: *const Fp, n: usize, cpuN: usize);
+    fn mclBnGG_mulVecIntMT(
+        z: *mut GG,
+        x: *const GG,
+        y: *const c_void,
+        n: usize,
+        cpuN: usize,
+        mode: c_int,
+    ) -> c_int;
+    fn mclBnGG_mulEach(x: *mut GG, y: *const Fp, n: usize);
+    fn mclBnGG_normalizeVec(y: *mut GG, x: *const GG, n: usize);
+}
+
 /// Curve type passed to [`init`].
 #[derive(PartialEq, Copy, Clone)]
 pub enum CurveType {
     /// BN curve over a 254-bit prime.
     BN254 = 0,
     /// BN curve over a 382-bit prime whose order `r` is also 382 bits (`MCL_BN382`, the old name is `MCL_BN381_1`).
-    /// It requires a native library whose `Fr` is 384 bits, so [`init`] of mcl_rust (`Fr` is 256 bits) fails for it.
+    /// It requires a native library whose `Fr` is 384 bits (the feature `grumpkin382` of mcl_rust); otherwise [`init`] fails for it.
     BN382 = 1,
     /// BN curve over a 254-bit prime whose order has high 2-adicity (BN_SNARK1).
     SNARK = 4,
@@ -367,7 +437,7 @@ macro_rules! int_impl {
 }
 
 macro_rules! base_field_impl {
-    ($t:ty,  $set_little_endian_fn:ident, $set_little_endian_mod_fn:ident, $set_hash_of_fn:ident, $is_odd_fn:ident, $is_negative_fn:ident, $cmp_fn:ident, $square_root_fn:ident) => {
+    ($t:ty,  $set_little_endian_fn:ident, $set_little_endian_mod_fn:ident, $set_hash_of_fn:ident, $is_odd_fn:ident, $is_negative_fn:ident, $cmp_fn:ident, $square_root_fn:ident, $inner_product_fn:ident, $inv_vec_fn:ident, $vec_op_fn:ident) => {
         impl $t {
             /// Sets `self` to the little-endian value of `buf` masked as
             /// follows, where `L` is the bit length of the field order `q`:
@@ -419,6 +489,57 @@ macro_rules! base_field_impl {
             pub fn square_root(y: &mut $t, x: &$t) -> bool {
                 ensure_init!();
                 unsafe { $square_root_fn(y, x) == 0 }
+            }
+            /// Inner product: `z = x[0] * y[0] + ... + x[n-1] * y[n-1]` where `n = x.len()`.
+            ///
+            /// This is faster than calling `mul` `n` times and adding the results.
+            /// `z` is zero if `n` is 0. It runs on a single thread.
+            ///
+            /// # Panics
+            /// Panics if `x` and `y` do not have the same length.
+            #[doc(alias = "dot")]
+            pub fn inner_product(z: &mut $t, x: &[$t], y: &[$t]) {
+                assert_eq!(x.len(), y.len());
+                ensure_init!();
+                unsafe { $inner_product_fn(z, x.as_ptr(), y.as_ptr(), x.len()) }
+            }
+            /// `y[i] = 1 / x[i]` for each `i` (`y[i] = 0` if `x[i]` is zero).
+            ///
+            /// This is much faster than calling `inv` for each element (one inversion for all the elements).
+            /// Returns the number of `x[i]` which are neither 0 nor 1.
+            ///
+            /// # Panics
+            /// Panics if `x` and `y` do not have the same length.
+            pub fn inv_vec(y: &mut [$t], x: &[$t]) -> usize {
+                assert_eq!(x.len(), y.len());
+                ensure_init!();
+                unsafe { $inv_vec_fn(y.as_mut_ptr(), x.as_ptr(), x.len()) }
+            }
+            /// In-place version of [`inv_vec`](Self::inv_vec): `x[i] = 1 / x[i]` for each `i`.
+            pub fn inv_vec_in_place(x: &mut [$t]) -> usize {
+                ensure_init!();
+                let p = x.as_mut_ptr();
+                unsafe { $inv_vec_fn(p, p as *const $t, x.len()) }
+            }
+            /// `z[i] += x[i] * y` for each `i`. This is faster than calling `mul` and `add` for each element.
+            ///
+            /// # Panics
+            /// Panics if `z` and `x` do not have the same length.
+            pub fn mul_add_vec(z: &mut [$t], x: &[$t], y: &$t) {
+                assert_eq!(z.len(), x.len());
+                ensure_init!();
+                let r = unsafe { $vec_op_fn(z.as_mut_ptr(), x.as_ptr(), y, x.len(), MCL_VECOP_MUL_ADD) };
+                assert_eq!(r, 0);
+            }
+            /// `z[i] += (x[i] - z[i]) * y` for each `i` (linear interpolation between `z[i]` and `x[i]`).
+            ///
+            /// # Panics
+            /// Panics if `z` and `x` do not have the same length.
+            pub fn lerp_vec(z: &mut [$t], x: &[$t], y: &$t) {
+                assert_eq!(z.len(), x.len());
+                ensure_init!();
+                let r = unsafe { $vec_op_fn(z.as_mut_ptr(), x.as_ptr(), y, x.len(), MCL_VECOP_LERP) };
+                assert_eq!(r, 0);
             }
         }
     };
@@ -570,8 +691,9 @@ macro_rules! field_mul_op_impl {
     };
 }
 
+// `$s` is the type of the scalars: `Fr` for `G1`/`G2`.
 macro_rules! ec_impl {
-    ($t:ty, $dbl_fn:ident, $mul_fn:ident, $normalize_fn:ident, $set_hash_and_map_fn:ident, $mul_vec_fn:ident, $mul_vec_mt_fn:ident) => {
+    ($t:ty, $s:ty, $dbl_fn:ident, $mul_fn:ident, $normalize_fn:ident, $mul_vec_fn:ident, $mul_vec_mt_fn:ident, $mul_vec_int_mt_fn:ident, $normalize_vec_fn:ident) => {
         impl $t {
             /// `y = 2x` (doubling).
             pub fn dbl(y: &mut $t, x: &$t) {
@@ -579,7 +701,7 @@ macro_rules! ec_impl {
                 unsafe { $dbl_fn(y, x) }
             }
             /// `z = x * y` (scalar multiplication).
-            pub fn mul(z: &mut $t, x: &$t, y: &Fr) {
+            pub fn mul(z: &mut $t, x: &$t, y: &$s) {
                 ensure_init!();
                 unsafe { $mul_fn(z, x, y) }
             }
@@ -590,11 +712,6 @@ macro_rules! ec_impl {
                 ensure_init!();
                 unsafe { $normalize_fn(y, x) }
             }
-            /// Sets `self` to the point obtained by hashing `buf` and mapping the hash value to the group.
-            pub fn set_hash_of(&mut self, buf: &[u8]) -> bool {
-                ensure_init!();
-                unsafe { $set_hash_and_map_fn(self, buf.as_ptr(), buf.len()) == 0 }
-            }
             /// Multi-scalar multiplication (MSM): `z = x[0] * y[0] + ... + x[n-1] * y[n-1]` where `n = x.len()`.
             ///
             /// This is much faster than calling `mul` `n` times and adding the results.
@@ -604,7 +721,7 @@ macro_rules! ec_impl {
             /// Panics if `x` and `y` do not have the same length.
             #[doc(alias = "msm")]
             #[doc(alias = "multi_scalar_mul")]
-            pub fn mul_vec(z: &mut $t, x: &[$t], y: &[Fr]) {
+            pub fn mul_vec(z: &mut $t, x: &[$t], y: &[$s]) {
                 assert_eq!(x.len(), y.len());
                 ensure_init!();
                 unsafe { $mul_vec_fn(z, x.as_ptr(), y.as_ptr(), x.len()) }
@@ -618,10 +735,83 @@ macro_rules! ec_impl {
             /// Panics if `x` and `y` do not have the same length.
             #[doc(alias = "msm")]
             #[doc(alias = "multi_scalar_mul")]
-            pub fn mul_vec_mt(z: &mut $t, x: &[$t], y: &[Fr], cpu_n: usize) {
+            pub fn mul_vec_mt(z: &mut $t, x: &[$t], y: &[$s], cpu_n: usize) {
                 assert_eq!(x.len(), y.len());
                 ensure_init!();
                 unsafe { $mul_vec_mt_fn(z, x.as_ptr(), y.as_ptr(), x.len(), cpu_n) }
+            }
+            /// MSM of 64-bit signed integers: `z = x[0] * y[0] + ... + x[n-1] * y[n-1]` where `n = x.len()`.
+            ///
+            /// Use it if the scalars are small integers: it is faster than `mul_vec_mt` with the same values.
+            /// A negative value costs the same as its absolute value.
+            /// The rule of `cpu_n` is the same as that of [`mul_vec_mt`](Self::mul_vec_mt)
+            /// (the number of processors if `cpu_n` is 0, sequential if `cpu_n` is 1).
+            ///
+            /// # Panics
+            /// Panics if `x` and `y` do not have the same length.
+            #[doc(alias = "msm")]
+            #[doc(alias = "mul_vec_int")]
+            pub fn mul_vec_i64_mt(z: &mut $t, x: &[$t], y: &[i64], cpu_n: usize) {
+                assert_eq!(x.len(), y.len());
+                ensure_init!();
+                let r = unsafe { $mul_vec_int_mt_fn(z, x.as_ptr(), y.as_ptr() as *const c_void, x.len(), cpu_n, MCL_MULVEC_I64) };
+                assert_eq!(r, 0);
+            }
+            /// MSM of 64-bit unsigned integers: see [`mul_vec_i64_mt`](Self::mul_vec_i64_mt).
+            ///
+            /// # Panics
+            /// Panics if `x` and `y` do not have the same length.
+            #[doc(alias = "msm")]
+            #[doc(alias = "mul_vec_int")]
+            pub fn mul_vec_u64_mt(z: &mut $t, x: &[$t], y: &[u64], cpu_n: usize) {
+                assert_eq!(x.len(), y.len());
+                ensure_init!();
+                let r = unsafe { $mul_vec_int_mt_fn(z, x.as_ptr(), y.as_ptr() as *const c_void, x.len(), cpu_n, MCL_MULVEC_U64) };
+                assert_eq!(r, 0);
+            }
+            /// `y[i] = normalize(x[i])` for each `i`. This is faster than calling [`normalize`](Self::normalize) for each element.
+            ///
+            /// # Panics
+            /// Panics if `x` and `y` do not have the same length.
+            pub fn normalize_vec(y: &mut [$t], x: &[$t]) {
+                assert_eq!(x.len(), y.len());
+                ensure_init!();
+                unsafe { $normalize_vec_fn(y.as_mut_ptr(), x.as_ptr(), x.len()) }
+            }
+            /// In-place version of [`normalize_vec`](Self::normalize_vec): `x[i] = normalize(x[i])` for each `i`.
+            pub fn normalize_vec_in_place(x: &mut [$t]) {
+                ensure_init!();
+                let p = x.as_mut_ptr();
+                unsafe { $normalize_vec_fn(p, p as *const $t, x.len()) }
+            }
+        }
+    };
+}
+
+// `G2` does not have it: there is no kernel for `G2`, so it would be only a loop of `mul`.
+macro_rules! ec_mul_each_impl {
+    ($t:ty, $s:ty, $mul_each_fn:ident) => {
+        impl $t {
+            /// `x[i] *= y[i]` for each `i`.
+            ///
+            /// # Panics
+            /// Panics if `x` and `y` do not have the same length.
+            pub fn mul_each(x: &mut [$t], y: &[$s]) {
+                assert_eq!(x.len(), y.len());
+                ensure_init!();
+                unsafe { $mul_each_fn(x.as_mut_ptr(), y.as_ptr(), x.len()) }
+            }
+        }
+    };
+}
+
+macro_rules! ec_hash_impl {
+    ($t:ty, $set_hash_and_map_fn:ident) => {
+        impl $t {
+            /// Sets `self` to the point obtained by hashing `buf` and mapping the hash value to the group.
+            pub fn set_hash_of(&mut self, buf: &[u8]) -> bool {
+                ensure_init!();
+                unsafe { $set_hash_and_map_fn(self, buf.as_ptr(), buf.len()) == 0 }
             }
         }
     };
@@ -658,7 +848,10 @@ base_field_impl![
     mclBnFp_isOdd,
     mclBnFp_isNegative,
     mclBnFp_cmp,
-    mclBnFp_squareRoot
+    mclBnFp_squareRoot,
+    mclBnFp_innerProduct,
+    mclBnFp_invVec,
+    mclBnFp_vecOp
 ];
 add_op_impl![Fp, mclBnFp_add, mclBnFp_sub, mclBnFp_neg];
 field_mul_op_impl![Fp, mclBnFp_mul, mclBnFp_div, mclBnFp_inv, mclBnFp_sqr];
@@ -679,6 +872,11 @@ serialize_impl![
 add_op_impl![Fp2, mclBnFp2_add, mclBnFp2_sub, mclBnFp2_neg];
 field_mul_op_impl![Fp2, mclBnFp2_mul, mclBnFp2_div, mclBnFp2_inv, mclBnFp2_sqr];
 impl Fp2 {
+    /// Returns `true` if `self` is one.
+    pub fn is_one(&self) -> bool {
+        ensure_init!();
+        unsafe { mclBnFp2_isOne(self) == 1 }
+    }
     /// Sets `y` to one of the square roots of `x` and returns `true` if it exists.
     pub fn square_root(y: &mut Fp2, x: &Fp2) -> bool {
         ensure_init!();
@@ -732,7 +930,10 @@ base_field_impl![
     mclBnFr_isOdd,
     mclBnFr_isNegative,
     mclBnFr_cmp,
-    mclBnFr_squareRoot
+    mclBnFr_squareRoot,
+    mclBnFr_innerProduct,
+    mclBnFr_invVec,
+    mclBnFr_vecOp
 ];
 add_op_impl![Fr, mclBnFr_add, mclBnFr_sub, mclBnFr_neg];
 field_mul_op_impl![Fr, mclBnFr_mul, mclBnFr_div, mclBnFr_inv, mclBnFr_sqr];
@@ -759,13 +960,17 @@ str_impl![G1, 128 * 3, mclBnG1_getStr, mclBnG1_setStr];
 add_op_impl![G1, mclBnG1_add, mclBnG1_sub, mclBnG1_neg];
 ec_impl![
     G1,
+    Fr,
     mclBnG1_dbl,
     mclBnG1_mul,
     mclBnG1_normalize,
-    mclBnG1_hashAndMapTo,
     mclBnG1_mulVec,
-    mclBnG1_mulVecMT
+    mclBnG1_mulVecMT,
+    mclBnG1_mulVecIntMT,
+    mclBnG1_normalizeVec
 ];
+ec_mul_each_impl![G1, Fr, mclBnG1_mulEach];
+ec_hash_impl![G1, mclBnG1_hashAndMapTo];
 
 /// An element of the cyclic group `G2` of order `r` on the elliptic curve `E'(Fp2)`,
 /// where `E'` is a twist of `E`, represented as `[x:y:z]` in Jacobian coordinates.
@@ -789,13 +994,83 @@ str_impl![G2, 128 * 3 * 2, mclBnG2_getStr, mclBnG2_setStr];
 add_op_impl![G2, mclBnG2_add, mclBnG2_sub, mclBnG2_neg];
 ec_impl![
     G2,
+    Fr,
     mclBnG2_dbl,
     mclBnG2_mul,
     mclBnG2_normalize,
-    mclBnG2_hashAndMapTo,
     mclBnG2_mulVec,
-    mclBnG2_mulVecMT
+    mclBnG2_mulVecMT,
+    mclBnG2_mulVecIntMT,
+    mclBnG2_normalizeVec
 ];
+ec_hash_impl![G2, mclBnG2_hashAndMapTo];
+
+/// An element of the group `GG` of the 2-cycle partner of the BN curve (Grumpkin or Grumpkin382),
+/// represented as `[x:y:z]` in Jacobian coordinates.
+///
+/// `GG` is defined over [`Fr`] and its order is `p`, so the coordinates are `Fr` and the scalar is [`Fp`].
+/// The cofactor is 1. `GG` is an additive group and has only the group operations
+/// (there is no pairing and no hash-to-curve).
+///
+/// `GG` is defined only if the native library is built with `MCL_USE_GRUMPKIN=1` or 2 of mcl,
+/// which fixes the curve: `build.rs` of the crate sets the cfg `mcl_grumpkin` in that case.
+#[cfg(mcl_grumpkin)]
+#[derive(Default, Debug, Clone, Copy)]
+#[repr(C)]
+pub struct GG {
+    pub x: Fr,
+    pub y: Fr,
+    pub z: Fr,
+}
+#[cfg(mcl_grumpkin)]
+common_impl![GG, mclBnGG_isEqual, mclBnGG_isZero];
+#[cfg(mcl_grumpkin)]
+is_valid_impl![GG, mclBnGG_isValid];
+#[cfg(mcl_grumpkin)]
+serialize_impl![
+    GG,
+    mclBn_getFrByteSize(),
+    mclBnGG_serialize,
+    mclBnGG_deserialize
+];
+#[cfg(mcl_grumpkin)]
+str_impl![GG, 128 * 3, mclBnGG_getStr, mclBnGG_setStr];
+#[cfg(mcl_grumpkin)]
+add_op_impl![GG, mclBnGG_add, mclBnGG_sub, mclBnGG_neg];
+#[cfg(mcl_grumpkin)]
+ec_impl![
+    GG,
+    Fp,
+    mclBnGG_dbl,
+    mclBnGG_mul,
+    mclBnGG_normalize,
+    mclBnGG_mulVec,
+    mclBnGG_mulVecMT,
+    mclBnGG_mulVecIntMT,
+    mclBnGG_normalizeVec
+];
+#[cfg(mcl_grumpkin)]
+ec_mul_each_impl![GG, Fp, mclBnGG_mulEach];
+#[cfg(mcl_grumpkin)]
+impl GG {
+    /// Returns the generator of `GG`: `(1, sqrt(-16))` for Grumpkin and `(-1, 1)` for Grumpkin382.
+    ///
+    /// # Panics
+    /// Panics if the library is not initialized.
+    pub fn get_base_point() -> GG {
+        ensure_init!();
+        let mut x = GG::zero();
+        if unsafe { mclBnGG_getBasePoint(&mut x) } != 0 || x.is_zero() {
+            panic!("get_base_point");
+        }
+        x
+    }
+    /// `z = x * y` by a fixed window method. It is not strictly constant time: see api.md of mcl.
+    pub fn mul_ct(z: &mut GG, x: &GG, y: &Fp) {
+        ensure_init!();
+        unsafe { mclBnGG_mulCT(z, x, y) }
+    }
+}
 
 /// An element of `Fp12`, used to represent the cyclic group
 /// `GT = { x in Fp12 | x^r = 1 }` of order `r`.
@@ -861,6 +1136,12 @@ pub fn get_g2_serialized_size() -> u32 {
 /// Returns the byte size of a serialized `GT`.
 pub fn get_gt_serialized_size() -> u32 {
     get_fp_serialized_size() * 12
+}
+
+/// Returns the byte size of a serialized (compressed) `GG` point.
+#[cfg(mcl_grumpkin)]
+pub fn get_gg_serialized_size() -> u32 {
+    get_fr_serialized_size()
 }
 
 macro_rules! get_str_impl {
