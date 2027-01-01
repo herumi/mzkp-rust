@@ -32,6 +32,7 @@ const MCL_MULVEC_U64: c_int = 0; // y is const uint64_t*
 const MCL_MULVEC_I64: c_int = 1; // y is const int64_t*
 // the operation of `mclBn*_vecOp`
 const MCL_VECOP_MUL_ADD: c_int = 0; // z[i] += x[i] * y[0]
+const MCL_VECOP_LERP: c_int = 1; // z[i] += (x[i] - z[i]) * y[0]
 
 #[allow(non_snake_case)]
 extern "C" {
@@ -528,6 +529,16 @@ macro_rules! base_field_impl {
                 assert_eq!(z.len(), x.len());
                 ensure_init!();
                 let r = unsafe { $vec_op_fn(z.as_mut_ptr(), x.as_ptr(), y, x.len(), MCL_VECOP_MUL_ADD) };
+                assert_eq!(r, 0);
+            }
+            /// `z[i] += (x[i] - z[i]) * y` for each `i` (linear interpolation between `z[i]` and `x[i]`).
+            ///
+            /// # Panics
+            /// Panics if `z` and `x` do not have the same length.
+            pub fn lerp_vec(z: &mut [$t], x: &[$t], y: &$t) {
+                assert_eq!(z.len(), x.len());
+                ensure_init!();
+                let r = unsafe { $vec_op_fn(z.as_mut_ptr(), x.as_ptr(), y, x.len(), MCL_VECOP_LERP) };
                 assert_eq!(r, 0);
             }
         }

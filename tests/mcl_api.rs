@@ -94,6 +94,73 @@ macro_rules! field_test {
             <$t>::neg(&mut z, &w);
             assert_eq!(x, z);
         }
+
+        // inner_product
+        let max_n = 300;
+        let mut xs = vec![<$t>::zero(); max_n];
+        let mut ys = vec![<$t>::zero(); max_n];
+        for i in 0..max_n {
+            xs[i].set_by_csprng();
+            ys[i].set_by_csprng();
+        }
+        let mut sum = <$t>::zero();
+        for n in 0..=max_n {
+            let mut ip = <$t>::from_int(1);
+            <$t>::inner_product(&mut ip, &xs[..n], &ys[..n]);
+            assert_eq!(ip, sum);
+            if n < max_n {
+                <$t>::mul(&mut z, &xs[n], &ys[n]);
+                sum += &z;
+            }
+        }
+
+        // inv_vec
+        xs[3].clear();
+        xs[7].set_int(1);
+        xs[10].clear();
+        for n in [0, 1, 2, 3, 4, 8, 16, max_n] {
+            let mut inv = vec![<$t>::from_int(5); n];
+            let done = <$t>::inv_vec(&mut inv, &xs[..n]);
+            let mut c = 0;
+            for i in 0..n {
+                if xs[i].is_zero() {
+                    assert!(inv[i].is_zero());
+                } else if xs[i].is_one() {
+                    assert!(inv[i].is_one());
+                } else {
+                    <$t>::mul(&mut z, &xs[i], &inv[i]);
+                    assert!(z.is_one());
+                    c += 1;
+                }
+            }
+            assert_eq!(done, c);
+            let mut inv2 = xs[..n].to_vec();
+            assert_eq!(<$t>::inv_vec_in_place(&mut inv2), c);
+            assert!(inv2 == inv);
+        }
+
+        // mul_add_vec
+        for n in [0, 1, 2, 7, 8, 9, max_n] {
+            let mut zs = ys[..n].to_vec();
+            <$t>::mul_add_vec(&mut zs, &xs[..n], &x);
+            for i in 0..n {
+                <$t>::mul(&mut z, &xs[i], &x);
+                z += &ys[i];
+                assert_eq!(zs[i], z);
+            }
+        }
+
+        // lerp_vec
+        for n in [0, 1, 2, 7, 8, 9, max_n] {
+            let mut zs = ys[..n].to_vec();
+            <$t>::lerp_vec(&mut zs, &xs[..n], &x);
+            for i in 0..n {
+                <$t>::sub(&mut z, &xs[i], &ys[i]);
+                z *= &x;
+                z += &ys[i];
+                assert_eq!(zs[i], z);
+            }
+        }
     }};
 }
 
@@ -159,6 +226,83 @@ macro_rules! ec_test {
                 let mut g3 = <$t>::zero();
                 <$t>::mul_vec_mt(&mut g3, &xs, &ys, cpu_n);
                 assert_eq!(g1, g3);
+            }
+
+            // normalize_vec
+            let mut zs = xs.clone();
+            for i in 0..n {
+                <$t>::mul(&mut zs[i], &xs[i], &ys[i]);
+            }
+            // the input has a zero point and points with z != 1
+            if n > 2 {
+                zs[2].clear();
+            }
+            let mut ws = vec![<$t>::zero(); n];
+            <$t>::normalize_vec(&mut ws, &zs);
+            let mut not_normalized = 0;
+            for i in 0..n {
+                assert_eq!(ws[i], zs[i]);
+                if zs[i].is_zero() {
+                    assert!(ws[i].is_zero());
+                    continue;
+                }
+                assert!(ws[i].z.is_one());
+                if zs[i].z != ws[i].z {
+                    not_normalized += 1;
+                }
+            }
+            // make sure that the test is not trivial
+            if n >= 15 {
+                assert!(not_normalized > 0);
+            }
+            <$t>::normalize_vec_in_place(&mut zs);
+            for i in 0..n {
+                assert_eq!(zs[i], ws[i]);
+                assert!(zs[i].is_zero() || zs[i].z.is_one());
+            }
+        }
+
+        // mul_vec_i64_mt, mul_vec_u64_mt
+        for n in [0, 1, 2, 3, 4, 15, 16, 50, 300] {
+            let edge = [0, 1, -1, i64::MAX, i64::MIN, 0x1234_5678, -0x1234_5678];
+            let mut xs = vec![<$t>::zero(); n];
+            let mut ys = vec![0i64; n];
+            let mut us = vec![0u64; n];
+            let mut ok_i = <$t>::zero();
+            let mut ok_u = <$t>::zero();
+            for i in 0..n {
+                let mut r = Fr::zero();
+                r.set_by_csprng();
+                <$t>::mul(&mut xs[i], &$P, &r);
+                let buf = r.serialize();
+                let v = u64::from_le_bytes(buf[0..8].try_into().unwrap());
+                // small values, full 64-bit values and the edge cases
+                ys[i] = match i % 3 {
+                    0 => edge[(i / 3) % edge.len()],
+                    1 => (v as i64) >> 48,
+                    _ => v as i64,
+                };
+                us[i] = if i % 5 == 0 { u64::MAX } else { v >> (i % 64) };
+                let mut t = <$t>::zero();
+                <$t>::mul(
+                    &mut t,
+                    &xs[i],
+                    &Fr::from_str(&ys[i].to_string(), 10).unwrap(),
+                );
+                ok_i += &t;
+                <$t>::mul(
+                    &mut t,
+                    &xs[i],
+                    &Fr::from_str(&us[i].to_string(), 10).unwrap(),
+                );
+                ok_u += &t;
+            }
+            for cpu_n in [0, 1, 2] {
+                let mut g = <$t>::zero();
+                <$t>::mul_vec_i64_mt(&mut g, &xs, &ys, cpu_n);
+                assert_eq!(g, ok_i);
+                <$t>::mul_vec_u64_mt(&mut g, &xs, &us, cpu_n);
+                assert_eq!(g, ok_u);
             }
         }
     };
@@ -266,6 +410,32 @@ fn test_api() {
 
     ec_test! {G1, Fp, P};
     ec_test! {G2, Fp2, Q};
+
+    // G1::mul_each (G2 does not have it)
+    for n in [0, 1, 2, 15, 16, 17, 50] {
+        let mut xs = vec![G1::zero(); n];
+        let mut ys = vec![Fr::zero(); n];
+        for i in 0..n {
+            ys[i].set_by_csprng();
+            G1::mul(&mut xs[i], &P, &ys[i]);
+            ys[i].set_by_csprng();
+        }
+        let mut zs = xs.clone();
+        G1::mul_each(&mut zs, &ys);
+        for i in 0..n {
+            let mut t = G1::zero();
+            G1::mul(&mut t, &xs[i], &ys[i]);
+            assert_eq!(zs[i], t);
+        }
+    }
+
+    // Fp2::is_one
+    let mut one = Fp2::zero();
+    assert!(!one.is_one());
+    one.d[0].set_int(1);
+    assert!(one.is_one());
+    one.d[1].set_int(1);
+    assert!(!one.is_one());
 
     let x = Fr::from_int(3);
     let y = Fp::from_int(-1);
